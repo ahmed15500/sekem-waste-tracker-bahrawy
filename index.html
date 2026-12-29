@@ -1136,10 +1136,11 @@ function renderDashboard(){
     " | My/team: " + done + "/24 · SEKEM community today: " + communityDone + "/24";
   const ready = done > 0;
   $("export-remaining").textContent = remaining === 0
-    ? "🎉 اكتملت الجولة 24/24 | Round complete 24/24"
-    : communityDone >= 24
-      ? "🎉 مجتمع سيكم كمل 24/24 النهارده — تقريرك جزئي " + done + "/24 | Community complete 24/24 today — your report is partial " + done + "/24"
-      : "تقرير جزئي متاح دلوقتي (" + done + "/24) — متبقي " + remaining + " نقطة للاكتمال | Partial report available now (" + done + "/24) — " + remaining + " point(s) left";
+    ? "🎉 اكتملت جولتك 24/24 | Your round is complete 24/24"
+    : "تقرير جولتك: " + done + "/24 (متبقي " + remaining + ") · مجتمع سيكم النهارده: " + communityDone + "/24" +
+      (done === 0 && communityDone > 0 ? " — النقاط المنجزة دي عملها طلاب تانيين في جولاتهم، وتقريرك بيتحسب من جولتك انت" : "") +
+      " | Your round report: " + done + "/24 (" + remaining + " left) · SEKEM community today: " + communityDone + "/24" +
+      (done === 0 && communityDone > 0 ? " — those points were done by other students in their rounds; your report counts your round" : "");
   ["btn-preview","btn-pdf","btn-share"].forEach(function(id){ $(id).disabled = !ready; });
 }
 
