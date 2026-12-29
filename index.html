@@ -220,8 +220,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 <header class="hero">
   <button id="lang-toggle" style="position:absolute;top:14px;inset-inline-end:14px;z-index:5;background:rgba(255,255,255,.94);border:none;border-radius:99px;padding:8px 16px;font-family:inherit;font-weight:900;color:#1b5e20;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)">🌐 English</button>
   <div class="leaf">🌿</div>
-  <h1>متتبع مخلفات مجتمع سيكم</h1>
-  <p>SEKEM Community Waste Tracker</p>
+  <h1>متتبع مخلفات مجتمع سيكم | SEKEM Community Waste Tracker</h1>
   <p style="font-size:13px;opacity:.85;margin-top:4px">إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy</p>
 </header>
 
@@ -275,7 +274,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
             <circle cx="64" cy="64" r="54" fill="none" stroke="#e3ead9" stroke-width="13"/>
             <circle id="progress-ring" cx="64" cy="64" r="54" fill="none" stroke="#2e7d32" stroke-width="13" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="339"/>
           </svg>
-          <div class="center"><b><span id="progress-count">0</span>/24</b><span id="progress-pct">0% من الجولة</span></div>
+          <div class="center"><b><span id="progress-count">0</span>/24</b><span id="progress-pct">0% من الجولة | of round</span></div>
         </div>
         <div>
           <div class="who" id="who-line" style="font-weight:900;color:var(--green);font-size:17px"></div>
@@ -341,10 +340,10 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
     <div class="card" id="rating-card">
       <h2>تقييم نقطة التجميع | Rate the Point</h2>
       <div class="ratings" id="ratings">
-        <button class="rating" data-rating="excellent">ممتاز<small>Excellent</small></button>
-        <button class="rating" data-rating="good">جيد<small>Good</small></button>
-        <button class="rating" data-rating="acceptable">مقبول<small>Acceptable</small></button>
-        <button class="rating" data-rating="bad">سيء<small>Bad</small></button>
+        <button class="rating" data-rating="excellent">ممتاز | Excellent<</button>
+        <button class="rating" data-rating="good">جيد | Good<</button>
+        <button class="rating" data-rating="acceptable">مقبول | Acceptable<</button>
+        <button class="rating" data-rating="bad">سيء | Bad<</button>
       </div>
       <label for="f-notes">ملاحظات (اختياري) | Notes (optional)</label>
       <textarea id="f-notes" placeholder="أي ملاحظة عن النقطة | Any note about this point"></textarea>
@@ -1043,7 +1042,7 @@ function renderDashboard(){
   const ring = $("progress-ring");
   if (ring) ring.style.strokeDashoffset = String(339 - 339 * done / 24);
   const pct = $("progress-pct");
-  if (pct) pct.textContent = Math.round(done/24*100) + "% من الجولة";
+  if (pct) pct.textContent = Math.round(done/24*100) + "% من الجولة | of round";
   const tav = $("team-avatars");
   if (tav) tav.innerHTML = team
     ? Object.values(team.members).slice(0,6).map(function(m){ return "<span>" + esc(m.avatar||"🌴") + "</span>"; }).join("")
@@ -1725,6 +1724,6 @@ applyLang();
   }
 })();
 </script>
-<footer style="text-align:center;padding:18px 12px 28px;color:#5a6b5a;font-size:13px;line-height:1.8">متتبع مخلفات مجتمع سيكم — إعداد أحمد بحراوي<br><span dir="ltr">SEKEM Community Waste Tracker — by Ahmed Bahrawy</span></footer>
+<footer style="text-align:center;padding:18px 12px 28px;color:#5a6b5a;font-size:13px;line-height:1.8">متتبع مخلفات مجتمع سيكم — إعداد أحمد بحراوي | SEKEM Community Waste Tracker — by Ahmed Bahrawy</footer>
 </body>
 </html>
