@@ -1351,7 +1351,7 @@ $("upload-input").addEventListener("change", function(e){
   if (!file) return;
   pendingPhotoTime = new Date();
   pendingPhotoSource = "upload";
-  compressPhoto(file).then(function(blob){
+  normalizePhotoFile(file).then(compressPhoto).then(function(blob){
     pendingPhotoBlob = blob;
     const img = $("photo-preview");
     img.src = URL.createObjectURL(blob); img.style.display = "block";
@@ -1374,7 +1374,7 @@ $("camera-input").addEventListener("change", function(e){
   if (!file) return;
   pendingPhotoTime = new Date();   /* exact capture moment */
   pendingPhotoSource = "camera";
-  compressPhoto(file).then(function(blob){
+  normalizePhotoFile(file).then(compressPhoto).then(function(blob){
     pendingPhotoBlob = blob;
     const url = URL.createObjectURL(blob);
     const img = $("photo-preview");
@@ -1397,6 +1397,36 @@ function paintCaptureMeta(){
 }
 
 function mapsLink(lat, lng){ return "https://www.google.com/maps?q=" + lat + "," + lng; }
+
+
+/* HEIC (iPhone) -> JPEG conversion in the browser, library loaded only when needed */
+let heicLibPromise = null;
+function loadHeicLib(){
+  if (!heicLibPromise){
+    heicLibPromise = new Promise(function(res, rej){
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+      sc.onload = function(){ res(window.heic2any); };
+      sc.onerror = rej;
+      document.head.appendChild(sc);
+    });
+  }
+  return heicLibPromise;
+}
+function isHeic(file){
+  return /heic|heif/i.test(file.type || "") || /\.(heic|heif)$/i.test(file.name || "");
+}
+function normalizePhotoFile(file){
+  if (!isHeic(file)) return Promise.resolve(file);
+  toast("جاري تحويل صورة الآيفون (HEIC)… | Converting iPhone photo (HEIC)…");
+  return loadHeicLib().then(function(heic2any){
+    return heic2any({blob: file, toType: "image/jpeg", quality: 0.85});
+  }).then(function(out){
+    const blob = Array.isArray(out) ? out[0] : out;
+    return new File([blob], (file.name || "photo").replace(/\.(heic|heif)$/i, ".jpg"),
+                    {type: "image/jpeg"});
+  });
+}
 
 function compressPhoto(file){
   /* iPhone photos are huge (and sometimes HEIC): shrink hard so size is never
@@ -1424,7 +1454,7 @@ function compressPhoto(file){
     };
     img.onerror = function(){
       URL.revokeObjectURL(url);
-      toast("الصورة دي بصيغة مش مدعومة (HEIC غالبًا) — صوّر من الكاميرا مباشرة أو اختار صورة تانية | Unsupported photo format (likely HEIC) — capture directly or pick another photo");
+      toast("معرفناش نقرا الصورة دي — جرّب صورة تانية أو صوّر مباشرة | Could not read this photo — try another or capture directly");
       rej(new Error("decode"));
     };
     img.src = url;
