@@ -230,12 +230,19 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
   <section id="screen-identity" class="screen">
     <div class="card">
       <h2>بيانات الطالب | Student Details</h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px" id="home-tabs">
+        <button type="button" class="btn" data-tab="round" style="background:#2e7d32;color:#fff">🚶 الجولة | Round</button>
+        <button type="button" class="btn btn-outline" data-tab="profile">👤 بياناتي | My Profile</button>
+        <button type="button" class="btn btn-outline" data-tab="history">📜 تاريخي | My History</button>
+      </div>
       <input type="hidden" id="f-name">
       <input type="hidden" id="f-email">
       <input type="hidden" id="f-id">
+      <div id="pane-profile" style="display:none">
       <button class="btn btn-outline" id="btn-avatar" style="width:100%;margin-bottom:10px">🎭 اختر الأفاتار بتاعك | Choose Your Avatar</button>
       <div id="identity-display" style="display:none;background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8;font-weight:800"></div>
       <div class="error" id="identity-error"></div>
+      </div><!-- /pane-profile -->
       <div style="height:16px"></div>
       <div style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
         <div id="signin-waiting" style="display:none;margin-top:8px;font-weight:800;color:#2e7d32">⏳ مستنيك ترجع… بعد تسجيل الدخول اقفل تبويب جوجل وارجع للتراكر | Waiting for you — close the Google tab and come back</div>
@@ -248,6 +255,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         </label>
       </div>
       <div style="height:16px"></div>
+      <div id="pane-round">
       <div style="background:#fff8e1;border:1.5px solid #ffe082;border-radius:14px;padding:12px 14px;margin-bottom:12px;line-height:1.8">
         <label for="f-round-date" style="font-weight:900">📅 تاريخ النزول | Round date</label>
         <input type="date" id="f-round-date" style="width:100%;padding:10px;border:1.5px solid #cfd8c9;border-radius:10px;font-size:16px">
@@ -275,6 +283,11 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
           <div style="height:10px"></div>
           <button class="btn" id="btn-join-team" style="width:100%;background:#fff;border:2px solid #2e7d32;color:#2e7d32">انضمام بالكود | Join with Code</button>
         </div>
+      </div>
+      </div><!-- /pane-round -->
+      <div id="pane-history" style="display:none">
+        <div id="history-summary" style="font-weight:900;color:#1b5e20;line-height:1.9"></div>
+        <div id="history-list" style="line-height:1.9">سجّل دخول الأول عشان تشوف تاريخك | Sign in first to see your history</div>
       </div>
     </div>
   </section>
@@ -1134,6 +1147,54 @@ document.addEventListener("change", function(e){
   toast("📅 تاريخ الجولة بقى " + nd + " — الحجوزات المعروضة بتاعة اليوم ده | Round date is now " + nd);
   renderDashboard();
 });
+
+
+/* ===== home tabs: round / profile / history ===== */
+function showHomeTab(name){
+  ["round","profile","history"].forEach(function(t){
+    const pane = $("pane-" + t);
+    if (pane) pane.style.display = t === name ? "" : "none";
+  });
+  document.querySelectorAll("#home-tabs button").forEach(function(b){
+    const on = b.dataset.tab === name;
+    b.style.background = on ? "#2e7d32" : "#fff";
+    b.style.color = on ? "#fff" : "#2e7d32";
+    b.style.border = "2px solid #2e7d32";
+  });
+  if (name === "history") loadMyHistory();
+}
+document.querySelectorAll("#home-tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ showHomeTab(b.dataset.tab); });
+});
+function loadMyHistory(){
+  const list = $("history-list"), sum = $("history-summary");
+  const uid = myUid();
+  if (!uid || !fbDb){ list.textContent = "سجّل دخول الأول عشان تشوف تاريخك | Sign in first to see your history"; return; }
+  list.textContent = "جاري التحميل… | Loading…";
+  fbDb.collection("dayLocks").where("ownerUid","==",uid).get().then(function(snap){
+    const rows = [];
+    snap.forEach(function(d){ rows.push(d.data()); });
+    rows.sort(function(a,b){ return (b.date||"").localeCompare(a.date||"") || a.point - b.point; });
+    const done = rows.filter(function(r){ return r.status === "done"; });
+    const teams = {};
+    rows.forEach(function(r){ teams[r.roundCode] = (teams[r.roundCode]||0) + (r.status==="done"?1:0); });
+    sum.innerHTML = "إجمالي نقاطي المنجزة: " + done.length + " · فرق شاركت فيها: " +
+      Object.keys(teams).length + " | My done points: " + done.length +
+      " · Teams I joined: " + Object.keys(teams).length;
+    if (!rows.length){ list.textContent = "لسه مفيش نقاط مسجلة باسمك | No points recorded for you yet"; return; }
+    let lastDate = "";
+    list.innerHTML = rows.map(function(r){
+      const p = POINTS[r.point-1];
+      const head = r.date !== lastDate ? (lastDate = r.date,
+        "<div style='font-weight:900;color:#1b5e20;margin-top:12px'>📅 " + esc(r.date) + "</div>") : "";
+      return head + "<div>" + (r.status==="done" ? "✅" : "✋") + " نقطة " + r.point + ": " +
+        esc(p ? p.ar : "") + " · فريق <b dir='ltr'>" + esc(r.roundCode||"") + "</b>" +
+        (r.rating ? " · " + esc(RATINGS[r.rating]||r.rating) : " · محجوزة") + "</div>";
+    }).join("");
+  }).catch(function(){
+    list.textContent = "مشكلة في تحميل التاريخ، حاول تاني | Could not load history";
+  });
+}
 
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
