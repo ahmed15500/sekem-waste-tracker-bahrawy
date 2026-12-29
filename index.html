@@ -1521,11 +1521,11 @@ $("btn-save-point").addEventListener("click", function(){
         ownerEmail:identity.email, studentId:identity.studentId, ownerAvatar:myAvatar, photo:dataUrl,
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      delete doc.submitted;
+      delete doc.submitted; delete doc.isUpdate;
       const batch = fbDb.batch();
       batch.set(fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)), doc, {merge:true});
       batch.set(lockRef(n), {status:"done", rating:rec.rating, ownerUid:myUid(), ownerName:identity.name,
-        ownerEmail:identity.email, date:roundDayKey(), point:n, roundCode:team.code,
+        ownerAvatar:myAvatar, date:roundDayKey(), point:n, roundCode:team.code,
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
       return batch.commit();
     }).then(function(){
@@ -1541,9 +1541,10 @@ $("btn-save-point").addEventListener("click", function(){
       toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓"); confetti(doneCount() >= 24 ? 90 : 30);
       renderDashboard(); show("screen-dashboard");
       submitPoint(n);
-    }).catch(function(){
+    }).catch(function(e){
       btn.disabled = false;
-      toast("مشكلة في الحفظ للفريق، حاول تاني | Could not save to the team");
+      console.error("save point failed", e);
+      toast("مشكلة في الحفظ للفريق (" + ((e && e.code) || "error") + ")، حاول تاني | Could not save to the team");
     });
     return;
   }
