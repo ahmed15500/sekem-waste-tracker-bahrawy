@@ -425,11 +425,15 @@ function render(){
     }).join("<br>") || '<span class="muted">—</span>';
     const date = (meta.roundDate ? "📅 " + meta.roundDate : "") + (meta.createdAt && meta.createdAt.toDate ? "<br><span class='muted'>أُنشئت " + fmt(meta.createdAt.toDate().toISOString()) + "</span>" : "");
     const status = meta.closedAt ? "🔒 اتقفلت 24/24 | Closed" : "🟢 مفتوحة | Open";
-    return {date: date, html: "<tr><td dir='ltr'><b>" + esc(code) + "</b></td><td>" + date + "</td><td>" +
+    return {active: doneRecs.length > 0 || recs.length > 0 || Object.keys(members).length > 1, date: date, html: "<tr><td dir='ltr'><b>" + esc(code) + "</b></td><td>" + date + "</td><td>" +
       esc(meta.leaderName||"") + "</td><td>" + memberLines + "</td><td><b>" + doneRecs.length + "/24</b></td><td>" + status + "</td></tr>"};
   });
-  $("teams-body").innerHTML = teamRows.map(function(t){ return t.html; }).join("") ||
-    '<tr><td colspan="6" class="muted">لا توجد فرق | No teams</td></tr>';
+  const activeRows = teamRows.filter(function(t){ return t.active; });
+  const emptyCount = teamRows.length - activeRows.length;
+  $("teams-body").innerHTML = (activeRows.map(function(t){ return t.html; }).join("") ||
+    '<tr><td colspan="6" class="muted">لا توجد فرق نشطة | No active teams</td></tr>') +
+    (emptyCount ? '<tr><td colspan="6" class="muted">+ ' + emptyCount +
+      ' جولة فاضية مخفية (من غير نقاط) | empty rounds hidden</td></tr>' : "");
 
   $("students-body").innerHTML = sRows || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
 
