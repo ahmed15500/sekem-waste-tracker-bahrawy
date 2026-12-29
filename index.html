@@ -184,6 +184,7 @@ table.report img{width:52px;height:52px;object-fit:cover;border-radius:8px;displ
       </div>
       <div class="bar"><div id="progress-bar"></div></div>
       <div class="sync" id="round-line" style="margin-top:8px"></div>
+      <button class="btn btn-outline" id="btn-rating-guide" style="width:100%;margin-top:10px">📏 معايير التقييم الموحدة | Rating Guide</button>
       <div id="team-bar" style="display:none;margin-top:10px;background:#eef6ee;border:1px solid #cfe3cf;border-radius:12px;padding:10px 12px;line-height:1.9"></div>
     </div>
 
@@ -260,6 +261,17 @@ table.report img{width:52px;height:52px;object-fit:cover;border-radius:8px;displ
 
 </div>
 
+
+<div id="guide-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:65;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:18px;padding:22px;max-width:520px;width:100%;line-height:1.9;max-height:90vh;overflow:auto">
+    <h2 style="color:#1b5e20;margin-top:0">📏 معايير التقييم الموحدة<br><span dir="ltr">Unified Rating Guide</span></h2>
+    <p><b style="color:#2e7d32">ممتاز | Excellent:</b> النقطة نظيفة تمامًا، الحاويات غير ممتلئة ومغلقة، الفرز صحيح، ولا مخلفات حولها.<br><span dir="ltr">Perfectly clean, bins not full and closed, correct sorting, nothing around.</span></p>
+    <p><b style="color:#558b2f">جيد | Good:</b> نظيفة غالبًا، مخلفات بسيطة داخل الحاوية، لا بعثرة حولها.<br><span dir="ltr">Mostly clean, minor waste inside the bin, no scattering around.</span></p>
+    <p><b style="color:#e65100">مقبول | Acceptable:</b> الحاوية شبه ممتلئة أو مخلفات جزئية حولها، تحتاج متابعة قريبة.<br><span dir="ltr">Bin nearly full or some waste around it; needs close follow-up.</span></p>
+    <p><b style="color:#c62828">سيء | Bad:</b> ممتلئة أو مبعثرة أو روائح/تسرب، تحتاج تدخل فوري. اكتب ملاحظة توضح المشكلة.<br><span dir="ltr">Overflowing, scattered, smell/leak; needs immediate action. Add a note.</span></p>
+    <button class="btn btn-primary" id="guide-close" style="width:100%">تمام | Got it</button>
+  </div>
+</div>
 <div id="pdfRoot" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;align-items:center;justify-content:center;padding:20px">
@@ -552,6 +564,16 @@ function claimExpired(tp){
   const exp = tp.claimExpiresAt && tp.claimExpiresAt.toDate ? tp.claimExpiresAt.toDate() : null;
   return exp ? exp.getTime() < Date.now() : false;
 }
+function dayKey(){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(new Date()); }
+function lockRef(n){ return fbDb.collection("dayLocks").doc(dayKey() + "_" + n); }
+function dayLockOther(n){
+  if (!team || !team.dayLocks) return null;
+  const lk = team.dayLocks[n];
+  if (!lk || lk.roundCode === team.code || lk.ownerUid === myUid()) return null;
+  if (lk.status === "done") return lk;
+  if (lk.status === "claimed" && !(lk.claimExpiresAt && lk.claimExpiresAt.toMillis() < Date.now())) return lk;
+  return null;
+}
 function myUid(){ return fbAuth && fbAuth.currentUser ? fbAuth.currentUser.uid : null; }
 function teamIdentityOrToast(){
   const user = fbAuth && fbAuth.currentUser;
@@ -572,7 +594,7 @@ function makeTeamCode(){
 }
 function enterTeam(code, me, roundData){
   team = {code:code, leaderUid:roundData.leaderUid, leaderName:roundData.leaderName,
-          isLeader: roundData.leaderUid === me.uid, members:{}, points:{}, unsubs:[]};
+          isLeader: roundData.leaderUid === me.uid, members:{}, points:{}, dayLocks:{}, unsubs:[]};
   identity = {name:me.name, email:me.email, studentId:me.studentId};
   round = {roundId:code, studentId:me.studentId,
            startedAt: roundData.createdAt && roundData.createdAt.toDate
@@ -600,6 +622,12 @@ function enterTeam(code, me, roundData){
         };
       }
     });
+    renderDashboard();
+    if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
+  }));
+  team.unsubs.push(fbDb.collection("dayLocks").where("date","==",dayKey()).onSnapshot(function(snap){
+    team.dayLocks = {};
+    snap.forEach(function(d){ team.dayLocks[d.data().point] = d.data(); });
     renderDashboard();
     if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
   }));
@@ -645,6 +673,17 @@ function applyTeamPointUI(n){
   $("btn-capture").disabled = false;
   $("btn-capture").style.display = ""; $("rating-card").style.display = "";
   if (!team) return;
+  const lk = dayLockOther(n);
+  if (lk){
+    const ex0 = $("point-existing");
+    ex0.style.display = "block";
+    ex0.textContent = "🔒 النقطة دي " + (lk.status === "done" ? "خلصت" : "محجوزة") + " النهارده بواسطة " + (lk.ownerName||"") +
+      " في جولة تانية — مينفعش تتكرر في نفس اليوم | Locked today by " + (lk.ownerName||"") + " in another round.";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
+    $("rating-card").style.display = "none";
+    return;
+  }
   const tp = team.points[n];
   const mine = tp && tp.ownerUid === myUid();
   const ex = $("point-existing");
@@ -686,8 +725,17 @@ $("btn-claim").addEventListener("click", function(){
                  ownerEmail:identity.email, studentId:identity.studentId,
                  claimExpiresAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 2*60*60*1000),
                  updatedAt: firebase.firestore.FieldValue.serverTimestamp()};
+  const lref = lockRef(n);
+  const lock = Object.assign({}, claim, {date:dayKey(), point:n, roundCode:team.code});
   fbDb.runTransaction(function(tx){
-    return tx.get(ref).then(function(doc){
+    return Promise.all([tx.get(ref), tx.get(lref)]).then(function(docs){
+      const doc = docs[0], ldoc = docs[1];
+      if (ldoc.exists){
+        const ld = ldoc.data();
+        const lexp = ld.status === "claimed" && ld.claimExpiresAt && ld.claimExpiresAt.toMillis() < Date.now();
+        if ((ld.status === "done" || (ld.status === "claimed" && !lexp)) && ld.ownerUid !== myUid())
+          throw new Error("taken");
+      }
       if (doc.exists){
         const d = doc.data();
         const expired = d.status === "claimed" && d.claimExpiresAt && d.claimExpiresAt.toMillis() < Date.now();
@@ -697,6 +745,7 @@ $("btn-claim").addEventListener("click", function(){
       } else {
         tx.set(ref, claim);
       }
+      tx.set(lref, lock);
     });
   }).then(function(){
     toast("✋ حجزت النقطة " + n + " ✓ | Point " + n + " claimed ✓");
@@ -709,10 +758,13 @@ $("btn-claim").addEventListener("click", function(){
 $("btn-release-claim").addEventListener("click", function(){
   if (!team || !team.isLeader) return;
   const n = currentPoint;
-  fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)).update({
+  const batch = fbDb.batch();
+  batch.update(fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)), {
     ownerUid:"", ownerName:"", ownerEmail:"", status:"open",
     claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  }).then(function(){
+  });
+  batch.delete(lockRef(n));
+  batch.commit().then(function(){
     toast("اتحرر حجز النقطة " + n + " | Claim released");
     renderDashboard(); show("screen-dashboard");
   }).catch(function(){ toast("مشكلة في تحرير الحجز | Could not release claim"); });
@@ -739,6 +791,10 @@ function shrinkDataURL(dataUrl){
     img.src = dataUrl;
   });
 }
+
+$("btn-rating-guide").addEventListener("click", function(){ $("guide-modal").style.display = "flex"; });
+$("guide-close").addEventListener("click", function(){ $("guide-modal").style.display = "none"; });
+$("guide-modal").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
 
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
@@ -785,6 +841,10 @@ function renderDashboard(){
       sync = rec.submitted
         ? '<div class="sync">تم الإرسال | Sent</div>'
         : '<div class="sync pending">⏳ بانتظار الإرسال | Pending sync</div>';
+    } else if (dayLockOther(p.n)){
+      const lk = dayLockOther(p.n);
+      status = (lk.status === "done" ? "✅ تمت النهارده: " : "🔒 محجوزة النهارده: ") + (lk.ownerName || "") + " | Locked today";
+      b.className = "point claimed";
     } else if (tp && tp.status === "claimed" && !claimExpired(tp)){
       status = "✋ محجوزة: " + (tp.ownerName || "") + " | Claimed";
       b.className = "point claimed";
@@ -864,6 +924,11 @@ function updateSaveBtn(){
 
 function teamLockGuard(){
   if (!team || !currentPoint) return false;
+  if (dayLockOther(currentPoint)){
+    toast("🔒 النقطة مقفولة النهارده لجولة تانية | Locked today by another round");
+    applyTeamPointUI(currentPoint);
+    return true;
+  }
   const tp = team.points[currentPoint];
   if (tp && tp.ownerUid !== myUid() && (tp.status === "done" ||
       (tp.status === "claimed" && !claimExpired(tp)))){
@@ -991,7 +1056,12 @@ $("btn-save-point").addEventListener("click", function(){
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       delete doc.submitted;
-      return fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)).set(doc, {merge:true});
+      const batch = fbDb.batch();
+      batch.set(fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)), doc, {merge:true});
+      batch.set(lockRef(n), {status:"done", rating:rec.rating, ownerUid:myUid(), ownerName:identity.name,
+        ownerEmail:identity.email, date:dayKey(), point:n, roundCode:team.code,
+        claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
+      return batch.commit();
     }).then(function(){
       round.points[n] = Object.assign({}, rec, {ownerName:identity.name, ownerUid:myUid()});
       toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓");

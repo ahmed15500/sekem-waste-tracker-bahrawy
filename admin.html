@@ -110,12 +110,32 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
     <div class="summary" id="summary"></div>
   </div>
 
+  <div class="card" id="bad-card" style="display:none;border-color:#ef9a9a">
+    <h2 style="color:var(--bad)">🚨 نقاط سيئة تحتاج تدخل | Bad Points Needing Action</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>ملاحظات | Notes</th><th>صورة | Photo</th><th>الموقع | GPS</th></tr></thead>
+      <tbody id="bad-body"></tbody>
+    </table></div>
+    <div style="height:10px"></div>
+    <button class="btn btn-wa" id="btn-bad-wa">إرسال تنبيه واتساب | WhatsApp Alert</button>
+  </div>
+
   <div class="card">
     <h2>مين نزل وأنجز إيه | Who went out &amp; what they did</h2>
     <div class="scroll"><table>
       <thead><tr><th>الطالب | Student</th><th>جولات | Rounds</th><th>نقاط تمت | Done</th><th>محجوزة | Claimed</th><th>التقييمات | Ratings</th><th>آخر نشاط | Last activity</th></tr></thead>
       <tbody id="students-body"></tbody>
     </table></div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 ترتيب الطلاب | Student Leaderboard</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>الطالب | Student</th><th>نقاط تمت | Done</th><th>جولات | Rounds</th><th>ممتاز+جيد | Excellent+Good</th><th>سيء | Bad</th></tr></thead>
+      <tbody id="leaderboard-body"></tbody>
+    </table></div>
+    <div style="height:10px"></div>
+    <button class="btn btn-outline" id="btn-excel">تصدير Excel للفترة | Export Period to Excel</button>
   </div>
 
   <div class="card">
@@ -348,6 +368,30 @@ function render(){
     });
   });
 
+  const bad = done.filter(function(r){ return r.data.rating === "bad"; });
+  $("bad-card").style.display = bad.length ? "block" : "none";
+  $("bad-body").innerHTML = bad.map(function(r){
+    const p = POINTS[r.n-1], d = r.data;
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(p.ar)+"</b></td>"+
+      "<td>"+esc(d.ownerName||"")+"</td><td>"+esc(d.notes||"—")+"</td>"+
+      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
+  }).join("");
+  document.querySelectorAll("#bad-body img[data-full]").forEach(function(img){
+    img.addEventListener("click", function(){
+      $("photo-modal-img").src = img.src;
+      $("photo-modal").style.display = "flex";
+    });
+  });
+  const board = Object.values(students).filter(function(st){ return st.done > 0; })
+    .sort(function(a,b){ return b.done - a.done || b.ratings.excellent - a.ratings.excellent; });
+  const medals = ["🥇","🥈","🥉"];
+  $("leaderboard-body").innerHTML = board.map(function(st, i){
+    const pct = st.done ? Math.round((st.ratings.excellent + st.ratings.good) / st.done * 100) : 0;
+    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><b>"+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+      "<td><b>"+st.done+"</b></td><td>"+Object.keys(st.rounds).length+"</td><td>"+pct+"%</td><td>"+st.ratings.bad+"</td></tr>";
+  }).join("") || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
+
   const point = $("f-point").value;
   $("point-report-info").textContent = point
     ? "النقطة المختارة: "+POINTS[Number(point)-1].ar+" — "+done.length+" تسجيل مكتمل في الفترة المختارة."
@@ -356,6 +400,30 @@ function render(){
 $("photo-modal").addEventListener("click", function(){ $("photo-modal").style.display="none"; });
 
 function pointReportData(){
+  const bad = done.filter(function(r){ return r.data.rating === "bad"; });
+  $("bad-card").style.display = bad.length ? "block" : "none";
+  $("bad-body").innerHTML = bad.map(function(r){
+    const p = POINTS[r.n-1], d = r.data;
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(p.ar)+"</b></td>"+
+      "<td>"+esc(d.ownerName||"")+"</td><td>"+esc(d.notes||"—")+"</td>"+
+      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
+  }).join("");
+  document.querySelectorAll("#bad-body img[data-full]").forEach(function(img){
+    img.addEventListener("click", function(){
+      $("photo-modal-img").src = img.src;
+      $("photo-modal").style.display = "flex";
+    });
+  });
+  const board = Object.values(students).filter(function(st){ return st.done > 0; })
+    .sort(function(a,b){ return b.done - a.done || b.ratings.excellent - a.ratings.excellent; });
+  const medals = ["🥇","🥈","🥉"];
+  $("leaderboard-body").innerHTML = board.map(function(st, i){
+    const pct = st.done ? Math.round((st.ratings.excellent + st.ratings.good) / st.done * 100) : 0;
+    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><b>"+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+      "<td><b>"+st.done+"</b></td><td>"+Object.keys(st.rounds).length+"</td><td>"+pct+"%</td><td>"+st.ratings.bad+"</td></tr>";
+  }).join("") || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
+
   const point = $("f-point").value;
   if (!point){ toast("اختار النقطة الأول من الفلتر | Choose a point first"); return null; }
   const list = filtered().filter(function(r){ return r.data.status==="done"; })
@@ -428,6 +496,40 @@ $("btn-point-pdf").addEventListener("click", function(){
     toast("اتحفظ الـ PDF ✓ | PDF saved ✓");
   }).catch(function(){ toast("مشكلة في تجهيز الـ PDF | PDF error"); });
 });
+
+$("btn-bad-wa").addEventListener("click", function(){
+  const bad = filtered().filter(function(r){ return r.data.status==="done" && r.data.rating==="bad"; });
+  if (!bad.length){ toast("مفيش نقاط سيئة في الفترة | No bad points"); return; }
+  const lines = bad.map(function(r){
+    const p = POINTS[r.n-1];
+    return "🚨 "+r.n+" – "+p.ar+" | "+p.en+" — "+fmt(r.dateISO)+
+      (r.data.notes ? " — "+r.data.notes : "")+
+      (r.data.mapsLink ? "\n"+r.data.mapsLink : "");
+  });
+  const text = "تنبيه نقاط مخلفات سيئة | Bad Waste Points Alert\nالفترة | Period: "+periodLabel()+"\n"+lines.join("\n")+
+    "\nإعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy";
+  window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank");
+});
+$("btn-excel").addEventListener("click", function(){
+  const list = filtered().slice().sort(function(a,b){ return (a.dateISO||"").localeCompare(b.dateISO||""); });
+  if (!list.length){ toast("مفيش بيانات في الفترة | No data"); return; }
+  const head = ["Date & Time","Point No","Point (AR)","Point (EN)","Student","Email","Status","Rating","Notes","GPS Lat","GPS Lng","Maps Link","Round"];
+  const rows = list.map(function(r){
+    const p = POINTS[r.n-1], d = r.data;
+    return [fmt(r.dateISO), r.n, p.ar, p.en, d.ownerName||"", d.ownerEmail||"", d.status||"",
+      d.rating ? RATINGS[d.rating] : "", d.notes||"", d.lat||"", d.lng||"", d.mapsLink||"", r.code];
+  });
+  const csv = "\uFEFF" + [head].concat(rows).map(function(row){
+    return row.map(function(c){ return '"' + String(c).replace(/"/g,'""') + '"'; }).join(",");
+  }).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+  a.download = "SEKEM-Waste-" + ($("f-from").value||"all") + "_" + ($("f-to").value||"all") + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("اتصدّر ملف Excel ✓ | Excel exported ✓");
+});
+setInterval(function(){ if (currentUser && $("admin-area").style.display !== "none") loadData(); }, 120000);
 
 /* mini-admin management (super admin only) */
 function loadAdmins(){
