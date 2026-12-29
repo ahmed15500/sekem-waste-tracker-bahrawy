@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة إدارة متتبع مخلفات سيكم | SEKEM Waste Tracker Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+:root{--green:#1b5e20;--green2:#2e7d32;--leaf:#43a047;--sand:#f5f0e1;--cream:#fbf8ef;--ink:#263238;--muted:#6b7a6f;--line:#dfe6d8;--card:#fff;
+--excellent:#2e7d32;--good:#7cb342;--acceptable:#ef9a00;--bad:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo',sans-serif;background:var(--cream);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
+header{background:linear-gradient(135deg,var(--green),var(--leaf));color:#fff;border-radius:20px;padding:22px;text-align:center;margin-bottom:16px}
+header h1{margin:0;font-size:26px}
+header p{margin:4px 0 0;opacity:.92;font-weight:700}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 4px 16px rgba(27,94,32,.06)}
+.card h2{margin:0 0 12px;color:var(--green);font-size:20px}
+.btn{font-family:inherit;font-weight:800;font-size:15px;border:none;border-radius:12px;padding:11px 18px;cursor:pointer}
+.btn-primary{background:var(--green2);color:#fff}
+.btn-outline{background:#fff;border:2px solid var(--green2);color:var(--green2)}
+.btn-wa{background:#25d366;color:#fff}
+.btn-danger{background:#fff;border:2px solid var(--bad);color:var(--bad);padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select{font-family:inherit;font-size:15px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+label{font-weight:800;font-size:14px;display:block;margin-bottom:5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>div{flex:1;min-width:150px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.presets .btn{padding:8px 16px}
+.presets .btn.active{background:var(--green);color:#fff}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.summary .cell{border-radius:14px;padding:14px;text-align:center;background:#eef6ee;border:1px solid #cfe3cf}
+.summary .cell b{display:block;font-size:30px;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px;text-align:right;vertical-align:middle}
+th{background:#e8f2e4;color:var(--green)}
+td img{width:64px;height:64px;object-fit:cover;border-radius:10px;cursor:pointer;display:block}
+.chip{font-weight:800;padding:3px 10px;border-radius:99px;font-size:13px;white-space:nowrap}
+.chip.excellent{background:#e8f5e9;color:var(--excellent)}
+.chip.good{background:#f1f8e9;color:#558b2f}
+.chip.acceptable{background:#fff8e1;color:#e65100}
+.chip.bad{background:#ffebee;color:var(--bad)}
+.chip.claimed{background:#fff8e1;color:#e65100}
+.scroll{overflow-x:auto}
+.muted{color:var(--muted);font-weight:700}
+.toast{position:fixed;bottom:18px;right:50%;transform:translateX(50%) translateY(90px);background:#263238;color:#fff;padding:13px 20px;border-radius:14px;font-weight:800;transition:transform .3s;z-index:80;max-width:92vw;text-align:center}
+.toast.show{transform:translateX(50%) translateY(0)}
+#photo-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:70;align-items:center;justify-content:center;padding:16px}
+#photo-modal img{max-width:100%;max-height:90vh;border-radius:14px}
+#pdfRoot{position:fixed;top:0;left:0;width:794px;z-index:-1;pointer-events:none}
+.pdf-page{width:794px;height:1123px;background:#fff;padding:38px 42px;font-family:'Cairo',sans-serif;color:#263238;overflow:hidden}
+.pdf-page h1{color:#1b5e20;font-size:26px;margin:0 0 4px;text-align:center}
+.pdf-page .sub{text-align:center;color:#6b7a6f;font-weight:700;margin:0 0 14px}
+.pdf-page table{font-size:12.5px}
+.pdf-page th,.pdf-page td{border:1px solid #cfd8c9;padding:5px 7px}
+.pdf-photo{margin-bottom:16px}
+.pdf-photo img{width:100%;height:375px;object-fit:cover;border-radius:12px;border:1px solid #cfd8c9}
+.pdf-photo .cap{font-weight:700;font-size:15px;line-height:1.7;padding-top:7px}
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.summary-grid .cell{border-radius:12px;padding:10px;text-align:center;font-weight:800}
+.summary-grid .cell b{display:block;font-size:24px}
+.summary-grid .excellent{background:#e8f5e9;color:var(--excellent)}
+.summary-grid .good{background:#f1f8e9;color:#558b2f}
+.summary-grid .acceptable{background:#fff8e1;color:#e65100}
+.summary-grid .bad{background:#ffebee;color:var(--bad)}
+footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🛡️ لوحة إدارة متتبع مخلفات سيكم</h1>
+  <p>SEKEM Waste Tracker Admin · إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy</p>
+</header>
+
+<div class="card" id="auth-card">
+  <h2>تسجيل دخول الإدارة | Admin Sign-in</h2>
+  <p class="muted" id="auth-status">سجّل دخول Google بإيميل الجامعة. الدخول للمشرف العام والميني أدمن بس.</p>
+  <button class="btn btn-primary" id="btn-signin">تسجيل دخول Google | Google Sign-in</button>
+  <button class="btn btn-outline" id="btn-signout" style="display:none">خروج | Sign out</button>
+</div>
+
+<div id="admin-area" style="display:none">
+  <div class="card">
+    <h2>الفترة | Period</h2>
+    <div class="presets">
+      <button class="btn btn-outline preset" data-preset="today">اليوم | Today</button>
+      <button class="btn btn-outline preset" data-preset="week">آخر 7 أيام | Last 7 days</button>
+      <button class="btn btn-outline preset" data-preset="month">آخر 30 يوم | Last 30 days</button>
+      <button class="btn btn-outline preset" data-preset="all">الكل | All</button>
+    </div>
+    <div class="row">
+      <div><label>من | From</label><input type="date" id="f-from" style="width:100%"></div>
+      <div><label>إلى | To</label><input type="date" id="f-to" style="width:100%"></div>
+      <div><label>النقطة / الشركة | Point / Company</label><select id="f-point" style="width:100%"></select></div>
+      <div><label>بحث طالب | Student search</label><input type="text" id="f-search" style="width:100%" placeholder="الاسم أو الإيميل"></div>
+      <div style="flex:0"><button class="btn btn-primary" id="btn-refresh">تحديث | Refresh</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>ملخص الفترة | Period Summary</h2>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <div class="card">
+    <h2>مين نزل وأنجز إيه | Who went out &amp; what they did</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>الطالب | Student</th><th>جولات | Rounds</th><th>نقاط تمت | Done</th><th>محجوزة | Claimed</th><th>التقييمات | Ratings</th><th>آخر نشاط | Last activity</th></tr></thead>
+      <tbody id="students-body"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>سجل النقاط | Points Log</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>الحالة/التقييم | Status/Rating</th><th>صورة | Photo</th><th>الموقع | GPS</th><th>الجولة | Round</th></tr></thead>
+      <tbody id="records-body"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>تقرير منفصل لكل شركة / مسؤول نقطة | Per-Company Report</h2>
+    <p class="muted">اختار النقطة من فلتر «النقطة / الشركة» فوق والفترة (أسبوعي/شهري)، وبعدين صدّر تقريرها لوحدها PDF أو ابعت ملخصه واتساب لمدير الشركة أو مسؤول النقطة.</p>
+    <div class="row">
+      <button class="btn btn-primary" id="btn-point-pdf">حفظ تقرير النقطة PDF | Save Point Report PDF</button>
+      <button class="btn btn-wa" id="btn-point-wa">ملخص واتساب | WhatsApp Summary</button>
+    </div>
+    <p class="muted" id="point-report-info"></p>
+  </div>
+
+  <div class="card" id="mini-admin-card" style="display:none">
+    <h2>الميني أدمن | Mini-Admins</h2>
+    <p class="muted">الميني أدمن يقدر يتابع كل الجولات ويصدّر التقارير، لكن ميقدرش يعدل شغل الطلاب ولا يدير أدمن تاني. لازم إيميله يكون جامعي @hu.edu.eg ويسجل دخول بيه هنا.</p>
+    <div class="row">
+      <div><label>إيميل الميني أدمن | Mini-admin email</label><input type="email" id="f-admin-email" dir="ltr" style="width:100%;text-align:left" placeholder="name@hu.edu.eg"></div>
+      <div><label>الاسم (اختياري) | Name (optional)</label><input type="text" id="f-admin-name" style="width:100%"></div>
+      <div style="flex:0"><button class="btn btn-primary" id="btn-add-admin">إضافة | Add</button></div>
+    </div>
+    <div style="height:12px"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>الإيميل | Email</th><th>الاسم | Name</th><th>أضيف | Added</th><th></th></tr></thead>
+      <tbody id="admins-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<footer>متتبع مخلفات مجتمع سيكم · إعداد: أحمد بحراوي</footer>
+</div>
+
+<div id="photo-modal"><img id="photo-modal-img" alt=""></div>
+<div id="pdfRoot" aria-hidden="true"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const FIREBASE_CONFIG = {"apiKey":"AIzaSyD39ludrm5fPunVQiL1fThVonsPWwqo31I","authDomain":"sekem-waste-tracker.firebaseapp.com","projectId":"sekem-waste-tracker","storageBucket":"sekem-waste-tracker.firebasestorage.app","messagingSenderId":"337728601821","appId":"1:337728601821:web:e0408c78e9e2950909e534"};
+const SUPER_ADMIN = "ahmed.bahrawy@hu.edu.eg";
+const POINTS = [
+ {n:1,ar:"بيت الورد – طلاب LSP",en:"LSP Students Rose House"},{n:2,ar:"م. محمد جاد",en:"Eng. Mohamed Gad"},
+ {n:3,ar:"إسماعيل أبو العيش وسامية جمال",en:"Ismail Aboelish & Samia Gamal"},{n:4,ar:"د. محمد أنور",en:"Dr. Mohamed Anwar"},
+ {n:5,ar:"بيت الزيتون",en:"Elzaytuon House"},{n:6,ar:"مطعم المسرح",en:"Theater Restaurant"},
+ {n:7,ar:"شركة نيتشرتكس",en:"NatureTex Company"},{n:8,ar:"شركة أتوس",en:"ATOS Company"},
+ {n:9,ar:"المطعم بجوار المحل",en:"Restaurant Next to the Shop"},{n:10,ar:"بيت الضيافة",en:"Guest House"},
+ {n:11,ar:"بيت الفن وبيت الحديقة وفيلا ريتا",en:"Art House & Garden House & Villa Rita"},{n:12,ar:"شركة إيزيس",en:"ISIS Company"},
+ {n:13,ar:"مدرسة VTC",en:"VTC School"},{n:14,ar:"مدرسة سيكم والمطعم وبستانة",en:"SEKEM School & Restaurant & Bastana"},
+ {n:15,ar:"بيت النيم",en:"Neem House"},{n:16,ar:"المركز الطبي",en:"Medical Center"},
+ {n:17,ar:"بوابة الأمن",en:"Security Gate"},{n:18,ar:"شركة لوتس",en:"Lotus Company"},
+ {n:19,ar:"شركة ميزان",en:"Mizan Company"},{n:20,ar:"بيت الجامعة",en:"Bet Elgamea (University House)"},
+ {n:21,ar:"بيت النخيل",en:"Palm House"},{n:22,ar:"مشروع الأسرة",en:"Ousra Project"},
+ {n:23,ar:"مكان تجميع المخلفات الجديد من كل الشركات",en:"New Place for Collecting Waste from All Companies"},
+ {n:24,ar:"الكمبوست",en:"Compost"}
+];
+const RATINGS = {excellent:"ممتاز | Excellent",good:"جيد | Good",acceptable:"مقبول | Acceptable",bad:"سيء | Bad"};
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth(), db = firebase.firestore();
+let currentUser = null, isSuper = false, records = [], roundsMeta = {};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(function(){t.classList.remove("show");},3500); }
+function fmt(iso){ if(!iso) return "—"; return new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(iso)); }
+function cairoDay(d){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(d); }
+
+const pointSel = $("f-point");
+pointSel.innerHTML = '<option value="">كل النقاط | All points</option>' + POINTS.map(function(p){
+  return '<option value="'+p.n+'">'+p.n+" – "+esc(p.ar)+" | "+esc(p.en)+"</option>";
+}).join("");
+
+function setPreset(name){
+  document.querySelectorAll(".preset").forEach(function(b){ b.classList.toggle("active", b.dataset.preset===name); });
+  const today = new Date(); let from = null;
+  if (name==="today") from = today;
+  else if (name==="week") from = new Date(today.getTime()-6*86400000);
+  else if (name==="month") from = new Date(today.getTime()-29*86400000);
+  $("f-from").value = from ? cairoDay(from) : "";
+  $("f-to").value = name==="all" ? "" : cairoDay(today);
+  render();
+}
+document.querySelectorAll(".preset").forEach(function(b){
+  b.addEventListener("click", function(){ setPreset(b.dataset.preset); });
+});
+["f-from","f-to","f-point","f-search"].forEach(function(id){
+  $(id).addEventListener("change", render);
+  $(id).addEventListener("input", render);
+});
+
+$("btn-signin").addEventListener("click", function(){
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({hd:"hu.edu.eg", prompt:"select_account"});
+  auth.signInWithPopup(provider).catch(function(){ toast("حصلت مشكلة في تسجيل الدخول | Sign-in problem"); });
+});
+$("btn-signout").addEventListener("click", function(){ auth.signOut(); });
+
+auth.onAuthStateChanged(function(user){
+  currentUser = user;
+  if (!user){
+    $("auth-status").textContent = "سجّل دخول Google بإيميل الجامعة. الدخول للمشرف العام والميني أدمن بس.";
+    $("btn-signin").style.display=""; $("btn-signout").style.display="none";
+    $("admin-area").style.display="none";
+    return;
+  }
+  const email = (user.email||"").toLowerCase();
+  isSuper = email === SUPER_ADMIN;
+  const check = isSuper ? Promise.resolve(true)
+    : db.collection("admins").doc(email).get().then(function(d){ return d.exists; }).catch(function(){ return false; });
+  check.then(function(ok){
+    if (!ok){
+      $("auth-status").innerHTML = "⛔ الحساب ده ("+esc(email)+") مش أدمن. اطلب من أحمد بحراوي يضيفك ميني أدمن.";
+      $("btn-signin").style.display="none"; $("btn-signout").style.display="";
+      $("admin-area").style.display="none";
+      return;
+    }
+    $("auth-status").innerHTML = "✅ مسجل دخول: <b>"+esc(user.displayName||email)+"</b> ("+esc(email)+") — "+
+      (isSuper ? "مشرف عام | Super admin" : "ميني أدمن | Mini-admin");
+    $("btn-signin").style.display="none"; $("btn-signout").style.display="";
+    $("admin-area").style.display="block";
+    $("mini-admin-card").style.display = isSuper ? "block" : "none";
+    setPreset("today");
+    loadData();
+    if (isSuper) loadAdmins();
+  });
+});
+
+function loadData(){
+  toast("جاري تحميل البيانات… | Loading…");
+  db.collection("rounds").orderBy("createdAt","desc").limit(300).get().then(function(snap){
+    records = []; roundsMeta = {};
+    const jobs = [];
+    snap.forEach(function(doc){
+      const r = doc.data(); roundsMeta[doc.id] = r;
+      jobs.push(doc.ref.collection("points").get().then(function(ps){
+        ps.forEach(function(pd){
+          const d = pd.data();
+          records.push({code:doc.id, n:Number(pd.id), data:d,
+            dateISO: d.photoDateTime || (r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().toISOString() : null)});
+        });
+      }));
+      jobs.push(doc.ref.collection("members").get().then(function(ms){
+        roundsMeta[doc.id].members = {};
+        ms.forEach(function(md){ roundsMeta[doc.id].members[md.id] = md.data(); });
+      }));
+    });
+    return Promise.all(jobs);
+  }).then(function(){
+    records.sort(function(a,b){ return (b.dateISO||"").localeCompare(a.dateISO||""); });
+    render();
+    toast("اتحدثت البيانات ✓ | Data updated ✓");
+  }).catch(function(e){
+    toast("مشكلة في تحميل البيانات | Could not load data");
+  });
+}
+$("btn-refresh").addEventListener("click", loadData);
+
+function filtered(){
+  const from = $("f-from").value, to = $("f-to").value;
+  const point = $("f-point").value, q = $("f-search").value.trim().toLowerCase();
+  return records.filter(function(r){
+    const day = r.dateISO ? cairoDay(new Date(r.dateISO)) : "";
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    if (point && r.n !== Number(point)) return false;
+    if (q){
+      const hay = ((r.data.ownerName||"")+" "+(r.data.ownerEmail||"")).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+}
+
+function render(){
+  if (!currentUser) return;
+  const list = filtered();
+  const done = list.filter(function(r){ return r.data.status==="done"; });
+  const claimed = list.filter(function(r){ return r.data.status==="claimed"; });
+  const students = {};
+  list.forEach(function(r){
+    const key = r.data.ownerEmail || r.data.ownerUid || "?";
+    if (!students[key]) students[key] = {name:r.data.ownerName||key, email:r.data.ownerEmail||"",
+      rounds:{}, done:0, claimed:0, ratings:{excellent:0,good:0,acceptable:0,bad:0}, last:""};
+    const st = students[key];
+    st.rounds[r.code] = true;
+    if (r.data.status==="done"){ st.done++; if (st.ratings[r.data.rating]!=null) st.ratings[r.data.rating]++; }
+    if (r.data.status==="claimed") st.claimed++;
+    if (r.dateISO && r.dateISO > st.last) st.last = r.dateISO;
+  });
+  const roundCodes = {};
+  list.forEach(function(r){ roundCodes[r.code]=true; });
+  $("summary").innerHTML =
+    '<div class="cell"><b>'+Object.keys(roundCodes).length+'</b>جولة فريق | Team rounds</div>'+
+    '<div class="cell"><b>'+Object.keys(students).length+'</b>طالب نزل | Students out</div>'+
+    '<div class="cell"><b>'+done.length+'</b>نقطة تمت | Points done</div>'+
+    '<div class="cell"><b>'+claimed.length+'</b>محجوزة الآن | Claimed now</div>';
+
+  const sRows = Object.values(students).sort(function(a,b){ return b.done-a.done; }).map(function(st){
+    return "<tr><td><b>"+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+      "<td>"+Object.keys(st.rounds).length+"</td><td><b>"+st.done+"</b></td><td>"+st.claimed+"</td>"+
+      "<td>ممتاز "+st.ratings.excellent+" · جيد "+st.ratings.good+" · مقبول "+st.ratings.acceptable+" · سيء "+st.ratings.bad+"</td>"+
+      "<td>"+fmt(st.last)+"</td></tr>";
+  }).join("");
+  $("students-body").innerHTML = sRows || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
+
+  $("records-body").innerHTML = list.map(function(r){
+    const p = POINTS[r.n-1], d = r.data;
+    const status = d.status==="done"
+      ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>'
+      : '<span class="chip claimed">محجوزة | Claimed</span>';
+    return "<tr><td>"+fmt(r.dateISO)+"</td>"+
+      "<td><b>"+r.n+" – "+esc(p.ar)+"</b><br><span dir='ltr' class='muted'>"+esc(p.en)+"</span></td>"+
+      "<td>"+esc(d.ownerName||"")+"<br><span dir='ltr' class='muted'>"+esc(d.ownerEmail||"")+"</span></td>"+
+      "<td>"+status+(d.notes?"<br>📝 "+esc(d.notes):"")+"</td>"+
+      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td>"+
+      "<td dir='ltr'>"+esc(r.code)+"</td></tr>";
+  }).join("") || '<tr><td colspan="7" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
+
+  document.querySelectorAll("#records-body img[data-full]").forEach(function(img){
+    img.addEventListener("click", function(){
+      $("photo-modal-img").src = img.src;
+      $("photo-modal").style.display = "flex";
+    });
+  });
+
+  const point = $("f-point").value;
+  $("point-report-info").textContent = point
+    ? "النقطة المختارة: "+POINTS[Number(point)-1].ar+" — "+done.length+" تسجيل مكتمل في الفترة المختارة."
+    : "اختار نقطة معينة من الفلتر فوق عشان تصدّر تقريرها المنفصل.";
+}
+$("photo-modal").addEventListener("click", function(){ $("photo-modal").style.display="none"; });
+
+function pointReportData(){
+  const point = $("f-point").value;
+  if (!point){ toast("اختار النقطة الأول من الفلتر | Choose a point first"); return null; }
+  const list = filtered().filter(function(r){ return r.data.status==="done"; })
+    .sort(function(a,b){ return (a.dateISO||"").localeCompare(b.dateISO||""); });
+  return {point:POINTS[Number(point)-1], list:list};
+}
+function periodLabel(){
+  const f=$("f-from").value, t=$("f-to").value;
+  return (f||"…")+" ← "+(t||"…");
+}
+$("btn-point-wa").addEventListener("click", function(){
+  const rep = pointReportData(); if (!rep) return;
+  const c = {excellent:0,good:0,acceptable:0,bad:0};
+  rep.list.forEach(function(r){ if (c[r.data.rating]!=null) c[r.data.rating]++; });
+  const last = rep.list[rep.list.length-1];
+  const text = "تقرير نقطة تجميع المخلفات | Waste Collection Point Report\n"+
+    rep.point.n+" – "+rep.point.ar+" | "+rep.point.en+"\n"+
+    "الفترة | Period: "+periodLabel()+"\n"+
+    "عدد المتابعات | Checks: "+rep.list.length+"\n"+
+    "ممتاز | Excellent: "+c.excellent+" · جيد | Good: "+c.good+" · مقبول | Acceptable: "+c.acceptable+" · سيء | Bad: "+c.bad+"\n"+
+    (last ? "آخر متابعة | Latest: "+fmt(last.dateISO)+" — "+RATINGS[last.data.rating]+" ("+(last.data.ownerName||"")+")\n" : "")+
+    "إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy";
+  window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank");
+});
+
+$("btn-point-pdf").addEventListener("click", function(){
+  const rep = pointReportData(); if (!rep) return;
+  const c = {excellent:0,good:0,acceptable:0,bad:0};
+  rep.list.forEach(function(r){ if (c[r.data.rating]!=null) c[r.data.rating]++; });
+  const root = $("pdfRoot"); root.innerHTML = "";
+  const cover = document.createElement("div"); cover.className="pdf-page";
+  const rows = rep.list.slice(0,14).map(function(r){
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td>"+RATINGS[r.data.rating]+"</td><td>"+esc(r.data.ownerName||"")+"</td>"+
+      "<td dir='ltr' style='text-align:right'>"+(r.data.lat?r.data.lat.toFixed(5)+", "+r.data.lng.toFixed(5):"—")+"</td></tr>";
+  }).join("");
+  cover.innerHTML = "<h1>🌿 تقرير نقطة تجميع مخلفات</h1><p class='sub'>Waste Collection Point Report</p>"+
+    "<h2 style='text-align:center;color:#1b5e20'>"+rep.point.n+" – "+esc(rep.point.ar)+"</h2>"+
+    "<p class='sub'>"+esc(rep.point.en)+"</p>"+
+    "<p style='font-weight:700;line-height:1.9'>الفترة | Period: <span dir='ltr'>"+periodLabel()+"</span><br>"+
+    "عدد المتابعات | Checks: "+rep.list.length+"<br>إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy</p>"+
+    '<div class="summary-grid">'+["excellent","good","acceptable","bad"].map(function(k){
+      return '<div class="cell '+k+'"><b>'+c[k]+'</b>'+RATINGS[k]+'</div>'; }).join("")+"</div>"+
+    "<table><thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>التقييم | Rating</th><th>الطالب | Student</th><th>الموقع | GPS</th></tr></thead><tbody>"+
+    rows+"</tbody></table>";
+  root.appendChild(cover);
+  for (let i=0;i<rep.list.length;i+=2){
+    const page = document.createElement("div"); page.className="pdf-page";
+    page.innerHTML = rep.list.slice(i,i+2).map(function(r){
+      return '<div class="pdf-photo">'+(r.data.photo?'<img src="'+r.data.photo+'">':"")+
+        '<div class="cap">'+fmt(r.dateISO)+" — "+RATINGS[r.data.rating]+" · 👤 "+esc(r.data.ownerName||"")+
+        (r.data.notes?"<br>📝 "+esc(r.data.notes):"")+"</div></div>";
+    }).join("");
+    root.appendChild(page);
+  }
+  const pages = Array.prototype.slice.call(root.children);
+  toast("جاري تجهيز الـ PDF… | Preparing PDF…");
+  const pdf = new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  let chain = Promise.resolve();
+  pages.forEach(function(pageEl, idx){
+    chain = chain.then(function(){
+      return html2canvas(pageEl,{scale:1.6,useCORS:true,backgroundColor:"#ffffff"}).then(function(canvas){
+        if (idx>0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL("image/jpeg",0.85),"JPEG",0,0,210,297);
+      });
+    });
+  });
+  chain.then(function(){
+    pdf.save("SEKEM-Point-"+rep.point.n+"-Report.pdf");
+    root.innerHTML="";
+    toast("اتحفظ الـ PDF ✓ | PDF saved ✓");
+  }).catch(function(){ toast("مشكلة في تجهيز الـ PDF | PDF error"); });
+});
+
+/* mini-admin management (super admin only) */
+function loadAdmins(){
+  db.collection("admins").get().then(function(snap){
+    const rows = [];
+    snap.forEach(function(doc){
+      const d = doc.data();
+      rows.push("<tr><td dir='ltr'>"+esc(doc.id)+"</td><td>"+esc(d.name||"")+"</td>"+
+        "<td>"+(d.addedAt&&d.addedAt.toDate?fmt(d.addedAt.toDate().toISOString()):"—")+"</td>"+
+        '<td><button class="btn btn-danger" data-del-admin="'+esc(doc.id)+'">حذف | Remove</button></td></tr>');
+    });
+    $("admins-body").innerHTML = rows.join("") ||
+      '<tr><td colspan="4" class="muted">لسه مفيش ميني أدمن | No mini-admins yet</td></tr>';
+    document.querySelectorAll("[data-del-admin]").forEach(function(b){
+      b.addEventListener("click", function(){
+        db.collection("admins").doc(b.dataset.delAdmin).delete().then(function(){
+          toast("اتحذف الميني أدمن | Mini-admin removed"); loadAdmins();
+        });
+      });
+    });
+  });
+}
+$("btn-add-admin").addEventListener("click", function(){
+  const email = $("f-admin-email").value.trim().toLowerCase();
+  const name = $("f-admin-name").value.trim();
+  if (!email.endsWith("@hu.edu.eg")){ toast("لازم إيميل جامعي @hu.edu.eg | University email required"); return; }
+  db.collection("admins").doc(email).set({
+    name:name, addedBy:SUPER_ADMIN, addedAt:firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){
+    $("f-admin-email").value=""; $("f-admin-name").value="";
+    toast("اتضاف الميني أدمن ✓ | Mini-admin added ✓"); loadAdmins();
+  }).catch(function(){ toast("مشكلة في الإضافة | Could not add"); });
+});
+</script>
+</body>
+</html>
