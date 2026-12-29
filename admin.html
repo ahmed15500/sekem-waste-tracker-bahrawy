@@ -436,7 +436,7 @@ function render(){
     const status = d.status==="done"
       ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>'
       : '<span class="chip claimed">محجوزة | Claimed</span>';
-    const rd = (roundsMeta[r.code]||{}).roundDate;
+    const rd = r.data.roundDate || (roundsMeta[r.code]||{}).roundDate;
     const late = rd && r.dateISO && Math.abs(new Date(rd+"T12:00:00") - new Date(r.dateISO)) > 36*3600*1000;
     return "<tr><td>"+fmt(r.dateISO)+(rd?"<br><span class='muted'>📅 "+rd+(late?" ⚠️ رفع متأخر/مبكر":"")+"</span>":"")+"</td>"+
       "<td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+

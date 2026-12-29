@@ -366,6 +366,9 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         <button class="rating" data-rating="acceptable">مقبول | Acceptable<</button>
         <button class="rating" data-rating="bad">سيء | Bad<</button>
       </div>
+      <label for="f-photo-date">📅 الصورة دي بتاريخ إيه؟ (تاريخ الجولة) | This photo is for which date? (round date)</label>
+      <input type="date" id="f-photo-date" style="width:100%;padding:10px;border:1.5px solid #cfd8c9;border-radius:10px;font-size:16px;margin-bottom:12px">
+      <div style="font-size:13px;color:#6b7a6f;margin:-6px 0 12px">تاريخ الرفع الفعلي بيتسجل لوحده تلقائيًا | Actual upload time is recorded automatically.</div>
       <label for="f-notes">ملاحظات (اختياري) | Notes (optional)</label>
       <textarea id="f-notes" placeholder="أي ملاحظة عن النقطة | Any note about this point"></textarea>
       <div style="height:14px"></div>
@@ -759,7 +762,7 @@ function enterTeam(code, me, roundData){
       if (data.status === "done"){
         round.points[Number(d.id)] = {
           rating:data.rating, notes:data.notes||"", isUpdate:false,
-          photoDateTime:data.photoDateTime, lat:data.lat, lng:data.lng,
+          photoDateTime:data.photoDateTime, roundDate:data.roundDate || null, lat:data.lat, lng:data.lng,
           accuracy:data.accuracy, mapsLink:data.mapsLink,
           photoFileName:data.photoFileName, submitted:true,
           ownerName:data.ownerName, ownerUid:data.ownerUid
@@ -1217,6 +1220,16 @@ function openPoint(n){
   $("btn-open-camera").style.display = "none";
   $("btn-retake").style.display = "none";
   resetCaptureBtn();
+  (function(){
+    const el = $("f-photo-date");
+    if (!el) return;
+    el.value = (rec && rec.roundDate) || roundDayKey();
+    const today = dayKey();
+    const d = new Date(today + "T12:00:00");
+    const min = new Date(d); min.setDate(min.getDate() - 7);
+    const max = new Date(d); max.setDate(max.getDate() + 7);
+    el.min = min.toISOString().slice(0,10); el.max = max.toISOString().slice(0,10);
+  })();
   paintRatings();
   updateSaveBtn();
   applyTeamPointUI(n);
@@ -1416,6 +1429,7 @@ $("btn-save-point").addEventListener("click", function(){
     notes: $("f-notes").value.trim(),
     isUpdate: isUpdate,
     photoDateTime: pendingPhotoTime.toISOString(),
+    roundDate: ($("f-photo-date") && $("f-photo-date").value) || roundDayKey(),
     lat: pendingGPS.lat, lng: pendingGPS.lng, accuracy: pendingGPS.accuracy,
     mapsLink: mapsLink(pendingGPS.lat, pendingGPS.lng),
     photoFileName: "SEKEM_P" + pad2(n) + "_" + round.roundId + ".jpg",
@@ -1589,7 +1603,7 @@ $("btn-preview").addEventListener("click", function(){
         (rec.ownerName ? "<br>👤 " + esc(rec.ownerName) : "") + "</td>" +
         "<td>" + (photos[i] ? "<img src='" + photos[i] + "'>" : "—") + "</td>" +
         "<td><span class='chip " + rec.rating + "'>" + ratingLabel(rec.rating) + "</span></td>" +
-        "<td dir='ltr' style='text-align:right'>" + esc(fmtCairoShort(rec.photoDateTime)) + "</td>" +
+        "<td dir='ltr' style='text-align:right'>" + esc(fmtCairoShort(rec.photoDateTime)) + (rec.roundDate ? "<br>📅 " + esc(rec.roundDate) : "") + "</td>" +
         "<td><a href='" + rec.mapsLink + "' target='_blank' rel='noopener'>📍 Maps</a></td></tr>";
     }).join("");
     $("report-card").innerHTML = reportHeadHTML() +
