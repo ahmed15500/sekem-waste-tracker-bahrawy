@@ -152,8 +152,8 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   </div>
 
   <div class="card">
-    <h2>👥 الفرق اللي نزلت وتكوينها | Teams &amp; Members</h2>
-    <div style="overflow-x:auto"><table>
+    <h2 id="teams-toggle" style="cursor:pointer">👥 الفرق اللي نزلت وتكوينها | Teams &amp; Members <span id="teams-arrow">▸</span></h2>
+    <div id="teams-wrap" style="display:none;overflow-x:auto"><table>
       <thead><tr><th>كود الفريق | Code</th><th>التاريخ | Date</th><th>القائد | Leader</th><th>الأعضاء وكل واحد خلص كام | Members &amp; points done</th><th>إجمالي النقاط | Total</th><th>الحالة | Status</th></tr></thead>
       <tbody id="teams-body"></tbody>
     </table></div>
@@ -373,6 +373,13 @@ document.addEventListener("click", function(e){
   });
 });
 
+document.addEventListener("click", function(e){
+  if (!e.target.closest || !e.target.closest("#teams-toggle")) return;
+  const w = $("teams-wrap");
+  const open = w.style.display === "none";
+  w.style.display = open ? "" : "none";
+  $("teams-arrow").textContent = open ? "▾" : "▸";
+});
 function loadData(){
   toast("جاري تحميل البيانات… | Loading…");
   db.collection("rounds").orderBy("createdAt","desc").limit(300).get().then(function(snap){
