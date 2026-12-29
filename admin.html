@@ -127,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
       <div style="text-align:center">
         <div id="rating-donut" style="width:150px;height:150px;border-radius:50%;margin:0 auto;background:#e3ead9;position:relative">
           <div style="position:absolute;inset:24px;background:#fff;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center">
-            <b id="donut-total" style="font-size:28px;color:#1b5e20">0</b><span class="muted" style="font-size:12px">نقطة منجزة</span>
+            <b id="donut-total" style="font-size:28px;color:#1b5e20">0</b><span class="muted" style="font-size:12px">نقطة منجزة | points done</span>
           </div>
         </div>
         <div class="muted" style="margin-top:8px">توزيع التقييمات | Ratings</div>
@@ -265,7 +265,10 @@ let currentUser = null, isSuper = false, records = [], roundsMeta = {};
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(function(){t.classList.remove("show");},3500); }
-function fmt(iso){ if(!iso) return "—"; return new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(iso)); }
+function curLang(){ return localStorage.getItem("sekem-lang") || "ar"; }
+function fmt(iso){ if(!iso) return "—"; const loc = curLang()==="en" ? "en-GB" : "ar-EG";
+  return new Intl.DateTimeFormat(loc,{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(iso)); }
+function pName(p){ return curLang()==="en" ? p.en : p.ar; }
 function cairoDay(d){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(d); }
 
 const pointSel = $("f-point");
@@ -434,7 +437,7 @@ function render(){
       ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>'
       : '<span class="chip claimed">محجوزة | Claimed</span>';
     return "<tr><td>"+fmt(r.dateISO)+"</td>"+
-      "<td><b>"+r.n+" – "+esc(p.ar)+"</b><br><span dir='ltr' class='muted'>"+esc(p.en)+"</span></td>"+
+      "<td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+esc(d.ownerName||"")+"<br><span dir='ltr' class='muted'>"+esc(d.ownerEmail||"")+"</span></td>"+
       "<td>"+status+(d.notes?"<br>📝 "+esc(d.notes):"")+"</td>"+
       "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
@@ -465,7 +468,7 @@ function render(){
   const days = [];
   for (let i = 6; i >= 0; i--){
     const d = new Date(Date.now() - i * 86400000);
-    days.push({key: cairoDay(d), label: new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",weekday:"short"}).format(d), count:0});
+    days.push({key: cairoDay(d), label: new Intl.DateTimeFormat(curLang()==="en"?"en-GB":"ar-EG",{timeZone:"Africa/Cairo",weekday:"short"}).format(d), count:0});
   }
   done.forEach(function(r){
     if (!r.dateISO) return;
@@ -483,7 +486,7 @@ function render(){
   $("bad-card").style.display = bad.length ? "block" : "none";
   $("bad-body").innerHTML = bad.map(function(r){
     const p = POINTS[r.n-1], d = r.data;
-    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(p.ar)+"</b></td>"+
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+esc(d.ownerName||"")+"</td><td>"+esc(d.notes||"—")+"</td>"+
       "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
       "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
@@ -664,7 +667,7 @@ function showHistory(email){
     $("history-next").innerHTML += "<br>إنجازات مفتوحة | Unlocked: " + unlocked.map(function(x){ return x.e + " " + x.ar; }).join(" · ");
   $("history-body").innerHTML = mine.map(function(r){
     const p = POINTS[r.n-1], d = r.data;
-    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(p.ar)+"</b></td>"+
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+(d.status==="done" ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>' : '<span class="chip claimed">محجوزة | Claimed</span>')+"</td>"+
       "<td dir='ltr'>"+esc(r.code)+"</td>"+
       "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
@@ -743,6 +746,7 @@ function applyLang(){
   const btn = document.getElementById("lang-toggle");
   if (btn) btn.textContent = LANG === "ar" ? "🌐 English" : "🌐 العربية";
   localStorage.setItem("sekem-lang", LANG);
+  if (typeof render === "function" && typeof records !== "undefined" && records.length) render();
 }
 let _langTimer = null;
 new MutationObserver(function(){
