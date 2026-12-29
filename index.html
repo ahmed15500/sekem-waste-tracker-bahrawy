@@ -343,7 +343,10 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <div style="height:14px"></div>
       <button class="btn btn-primary" id="btn-capture">📍📷 تفعيل الموقع والتقاط صورة | Enable Location &amp; Capture Photo</button>
       <button class="btn btn-outline" id="btn-open-camera" style="display:none;margin-top:10px">📷 فتح الكاميرا | Open Camera</button>
+      <button class="btn btn-outline" id="btn-upload-photo" style="margin-top:10px">🖼️ أو حمّل صورة من الجهاز | Or upload a photo</button>
+      <p style="font-weight:800;color:#c62828;margin:10px 0 0">الصورة إجبارية: تصوير مباشر أو تحميل صورة — مفيش حفظ من غير صورة | Photo is mandatory: capture or upload — no save without a photo</p>
       <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+      <input type="file" id="upload-input" accept="image/*" hidden>
       <div class="error" id="gps-error"></div>
       <img class="photo-preview" id="photo-preview" alt="صورة النقطة | Point photo">
       <div class="meta" id="capture-meta" style="margin-top:10px"></div>
@@ -488,6 +491,7 @@ let currentPoint = null;      // point number being captured
 let pendingGPS = null;        // {lat,lng,accuracy}
 let pendingPhotoBlob = null;  // compressed JPEG blob (new capture)
 let pendingPhotoTime = null;  // Date of capture
+let pendingPhotoSource = "camera";
 let selectedRating = null;
 let busyPDF = false;
 
@@ -790,7 +794,7 @@ function applyTeamPointUI(n){
   const claimBtn = $("btn-claim"), relBtn = $("btn-release-claim");
   claimBtn.style.display = "none"; relBtn.style.display = "none";
   $("btn-capture").disabled = false;
-  $("btn-capture").style.display = ""; $("rating-card").style.display = "";
+  $("btn-capture").style.display = ""; $("btn-upload-photo").style.display = ""; $("rating-card").style.display = "";
   if (!team) return;
   const lk = dayLockOther(n);
   if (lk){
@@ -798,7 +802,7 @@ function applyTeamPointUI(n){
     ex0.style.display = "block";
     ex0.textContent = "🔒 النقطة دي " + (lk.status === "done" ? "خلصت" : "محجوزة") + " النهارده بواسطة " + (lk.ownerName||"") +
       " في جولة تانية — مينفعش تتكرر في نفس اليوم | Locked today by " + (lk.ownerName||"") + " in another round.";
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
     $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
     $("rating-card").style.display = "none";
     return;
@@ -813,7 +817,7 @@ function applyTeamPointUI(n){
     if (tp.photo){
       const img = $("photo-preview"); img.src = tp.photo; img.style.display = "block";
     }
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
     $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
     $("rating-card").style.display = "none";
     $("btn-save-point").disabled = true;
@@ -822,7 +826,7 @@ function applyTeamPointUI(n){
   if (tp && tp.status === "claimed" && !mine && !claimExpired(tp)){
     ex.style.display = "block";
     ex.textContent = "🔒 النقطة محجوزة لـ " + (tp.ownerName||"") + " — هو بس اللي ينفذها، والقائد يقدر يحرر الحجز بس ميقدرش ينفذها مكانه | Locked: claimed by " + (tp.ownerName||"") + " — only they can do it; the leader may release the claim but cannot do it instead.";
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
     $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
     $("rating-card").style.display = "none";
     if (team.isLeader) relBtn.style.display = "block";
@@ -1201,7 +1205,7 @@ function updateSaveBtn(){
   btn.textContent = ready
     ? "حفظ النقطة ✓ | Save Point ✓"
     : !pendingPhotoBlob
-      ? "📷 صوّر الأول عشان تحفظ | Take a photo first"
+      ? "📷 الصورة إجبارية: صوّر أو حمّل صورة | Photo required: capture or upload"
       : !selectedRating
         ? "⭐ اختر التقييم عشان تحفظ | Choose a rating to save"
         : "📍 مستني الموقع | Waiting for location";
@@ -1259,6 +1263,50 @@ $("btn-capture").addEventListener("click", function(){
 });
 
 $("btn-open-camera").addEventListener("click", function(){ $("camera-input").click(); });
+$("btn-upload-photo").addEventListener("click", function(){
+  if (teamLockGuard()) return;
+  if (pendingGPS){ $("upload-input").click(); return; }
+  if (!navigator.geolocation){
+    const errBox = $("gps-error");
+    errBox.textContent = "الموقع غير متاح على الجهاز ده. فعّل الـ GPS وحاول تاني | Location is not available on this device. Enable GPS and try again.";
+    errBox.classList.add("show");
+    return;
+  }
+  toast("جاري تحديد الموقع… | Getting location…");
+  navigator.geolocation.getCurrentPosition(
+    function(pos){
+      pendingGPS = {lat: pos.coords.latitude, lng: pos.coords.longitude,
+                    accuracy: Math.round(pos.coords.accuracy || 0)};
+      $("upload-input").click();
+      updateSaveBtn();
+    },
+    function(){
+      const errBox = $("gps-error");
+      errBox.innerHTML = "⚠️ لازم تفعيل الموقع عشان تسجل النقطة. فعّل الـ GPS واسمح للمتصفح بالموقع، وبعدين اضغط الزرار تاني." +
+        "<br>Location is required to save this point. Turn on GPS, allow location for the browser, then tap the button again.";
+      errBox.classList.add("show");
+    },
+    {enableHighAccuracy:true, timeout:15000, maximumAge:0}
+  );
+});
+$("upload-input").addEventListener("change", function(e){
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  pendingPhotoTime = new Date();
+  pendingPhotoSource = "upload";
+  compressPhoto(file).then(function(blob){
+    pendingPhotoBlob = blob;
+    const img = $("photo-preview");
+    img.src = URL.createObjectURL(blob); img.style.display = "block";
+    $("btn-retake").style.display = "flex";
+    paintCaptureMeta();
+    updateSaveBtn();
+    toast("اتحملت الصورة ✓ اختر التقييم واحفظ | Photo uploaded ✓ Choose a rating and save");
+  }).catch(function(){
+    toast("حصلت مشكلة في الصورة، حاول تاني | Photo error, please try again");
+  });
+});
 $("btn-retake").addEventListener("click", function(){
   /* Retake re-runs the whole flow: fresh GPS fix, then camera, fresh timestamp. */
   $("btn-capture").click();
@@ -1269,6 +1317,7 @@ $("camera-input").addEventListener("change", function(e){
   e.target.value = "";
   if (!file) return;
   pendingPhotoTime = new Date();   /* exact capture moment */
+  pendingPhotoSource = "camera";
   compressPhoto(file).then(function(blob){
     pendingPhotoBlob = blob;
     const url = URL.createObjectURL(blob);
@@ -1327,6 +1376,7 @@ $("btn-save-point").addEventListener("click", function(){
     lat: pendingGPS.lat, lng: pendingGPS.lng, accuracy: pendingGPS.accuracy,
     mapsLink: mapsLink(pendingGPS.lat, pendingGPS.lng),
     photoFileName: "SEKEM_P" + pad2(n) + "_" + round.roundId + ".jpg",
+    photoSource: pendingPhotoSource,
     submitted: false
   };
   const btn = $("btn-save-point");
