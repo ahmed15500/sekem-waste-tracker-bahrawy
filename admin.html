@@ -79,6 +79,11 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   .summary{grid-template-columns:repeat(2,1fr)}
 }
 @media(min-width:1100px){ .wrap{max-width:1240px} }
+
+.report-lang{display:grid;grid-template-columns:1fr 1fr;border:2px solid #2e7d32;border-radius:14px;overflow:hidden;margin:12px 0;max-width:420px}
+.report-lang button{font-family:inherit;font-weight:900;font-size:16px;padding:12px;border:none;background:#fff;color:#1b5e20;cursor:pointer}
+.report-lang button.active{background:#2e7d32;color:#fff}
+.card{padding:15px;margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -172,6 +177,11 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   <div class="card">
     <h2>تقرير منفصل لكل شركة / مسؤول نقطة | Per-Company Report</h2>
     <p class="muted">اختار النقطة من فلتر «النقطة / الشركة» فوق والفترة (أسبوعي/شهري)، وبعدين صدّر تقريرها لوحدها PDF أو ابعت ملخصه واتساب لمدير الشركة أو مسؤول النقطة.</p>
+    <label>لغة التقرير | Report Language</label>
+    <div class="report-lang">
+      <button type="button" id="rl-ar" class="active">العربية</button>
+      <button type="button" id="rl-en">English</button>
+    </div>
     <div class="row">
       <button class="btn btn-primary" id="btn-point-pdf">حفظ تقرير النقطة PDF | Save Point Report PDF</button>
       <button class="btn btn-wa" id="btn-point-wa">ملخص واتساب | WhatsApp Summary</button>
@@ -473,6 +483,15 @@ function pointReportData(){
     .sort(function(a,b){ return (a.dateISO||"").localeCompare(b.dateISO||""); });
   return {point:POINTS[Number(point)-1], list:list};
 }
+
+let REPORT_LANG = localStorage.getItem("sekem-report-lang") || "ar";
+function RL(bi){ const parts=String(bi).split(" | "); return REPORT_LANG==="ar"?parts[0]:parts.slice(1).join(" | "); }
+function ratingLabel(k){ return RL(RATINGS[k]); }
+function setReportLang(l){ REPORT_LANG=l; localStorage.setItem("sekem-report-lang",l);
+  $("rl-ar").classList.toggle("active",l==="ar"); $("rl-en").classList.toggle("active",l==="en"); }
+$("rl-ar").addEventListener("click",function(){ setReportLang("ar"); });
+$("rl-en").addEventListener("click",function(){ setReportLang("en"); });
+setReportLang(REPORT_LANG);
 function periodLabel(){
   const f=$("f-from").value, t=$("f-to").value;
   return (f||"…")+" ← "+(t||"…");
@@ -482,13 +501,13 @@ $("btn-point-wa").addEventListener("click", function(){
   const c = {excellent:0,good:0,acceptable:0,bad:0};
   rep.list.forEach(function(r){ if (c[r.data.rating]!=null) c[r.data.rating]++; });
   const last = rep.list[rep.list.length-1];
-  const text = "تقرير نقطة تجميع المخلفات | Waste Collection Point Report\n"+
-    rep.point.n+" – "+rep.point.ar+" | "+rep.point.en+"\n"+
-    "الفترة | Period: "+periodLabel()+"\n"+
-    "عدد المتابعات | Checks: "+rep.list.length+"\n"+
-    "ممتاز | Excellent: "+c.excellent+" · جيد | Good: "+c.good+" · مقبول | Acceptable: "+c.acceptable+" · سيء | Bad: "+c.bad+"\n"+
-    (last ? "آخر متابعة | Latest: "+fmt(last.dateISO)+" — "+RATINGS[last.data.rating]+" ("+(last.data.ownerName||"")+")\n" : "")+
-    "إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy";
+  const text = RL("تقرير نقطة تجميع المخلفات | Waste Collection Point Report")+"\n"+
+    rep.point.n+" – "+(REPORT_LANG==="ar"?rep.point.ar:rep.point.en)+"\n"+
+    RL("الفترة | Period")+": "+periodLabel()+"\n"+
+    RL("عدد المتابعات | Checks")+": "+rep.list.length+"\n"+
+    ratingLabel("excellent")+": "+c.excellent+" · "+ratingLabel("good")+": "+c.good+" · "+ratingLabel("acceptable")+": "+c.acceptable+" · "+ratingLabel("bad")+": "+c.bad+"\n"+
+    (last ? RL("آخر متابعة | Latest")+": "+fmt(last.dateISO)+" — "+ratingLabel(last.data.rating)+" ("+(last.data.ownerName||"")+")\n" : "")+
+    RL("إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy");
   window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank");
 });
 
@@ -502,21 +521,20 @@ $("btn-point-pdf").addEventListener("click", function(){
     return "<tr><td>"+fmt(r.dateISO)+"</td><td>"+RATINGS[r.data.rating]+"</td><td>"+esc(r.data.ownerName||"")+"</td>"+
       "<td dir='ltr' style='text-align:right'>"+(r.data.lat?r.data.lat.toFixed(5)+", "+r.data.lng.toFixed(5):"—")+"</td></tr>";
   }).join("");
-  cover.innerHTML = "<h1>🌿 تقرير نقطة تجميع مخلفات</h1><p class='sub'>Waste Collection Point Report</p>"+
-    "<h2 style='text-align:center;color:#1b5e20'>"+rep.point.n+" – "+esc(rep.point.ar)+"</h2>"+
-    "<p class='sub'>"+esc(rep.point.en)+"</p>"+
-    "<p style='font-weight:700;line-height:1.9'>الفترة | Period: <span dir='ltr'>"+periodLabel()+"</span><br>"+
-    "عدد المتابعات | Checks: "+rep.list.length+"<br>إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy</p>"+
+  cover.innerHTML = "<h1>🌿 "+RL("تقرير نقطة تجميع مخلفات | Waste Collection Point Report")+"</h1>"+
+    "<h2 style='text-align:center;color:#1b5e20'>"+rep.point.n+" – "+esc(REPORT_LANG==="ar"?rep.point.ar:rep.point.en)+"</h2>"+
+    "<p style='font-weight:700;line-height:1.9'>"+RL("الفترة | Period")+": <span dir='ltr'>"+periodLabel()+"</span><br>"+
+    RL("عدد المتابعات | Checks")+": "+rep.list.length+"<br>"+RL("إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy")+"</p>"+
     '<div class="summary-grid">'+["excellent","good","acceptable","bad"].map(function(k){
-      return '<div class="cell '+k+'"><b>'+c[k]+'</b>'+RATINGS[k]+'</div>'; }).join("")+"</div>"+
-    "<table><thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>التقييم | Rating</th><th>الطالب | Student</th><th>الموقع | GPS</th></tr></thead><tbody>"+
+      return '<div class="cell '+k+'"><b>'+c[k]+'</b>'+ratingLabel(k)+'</div>'; }).join("")+"</div>"+
+    "<table><thead><tr><th>"+RL("التاريخ والوقت | Date & Time")+"</th><th>"+RL("التقييم | Rating")+"</th><th>"+RL("الطالب | Student")+"</th><th>"+RL("الموقع | GPS")+"</th></tr></thead><tbody>"+
     rows+"</tbody></table>";
   root.appendChild(cover);
   for (let i=0;i<rep.list.length;i+=2){
     const page = document.createElement("div"); page.className="pdf-page";
     page.innerHTML = rep.list.slice(i,i+2).map(function(r){
       return '<div class="pdf-photo">'+(r.data.photo?'<img src="'+r.data.photo+'">':"")+
-        '<div class="cap">'+fmt(r.dateISO)+" — "+RATINGS[r.data.rating]+" · 👤 "+esc(r.data.ownerName||"")+
+        '<div class="cap">'+fmt(r.dateISO)+" — "+ratingLabel(r.data.rating)+" · 👤 "+esc(r.data.ownerName||"")+
         (r.data.notes?"<br>📝 "+esc(r.data.notes):"")+"</div></div>";
     }).join("");
     root.appendChild(page);
