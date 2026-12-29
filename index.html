@@ -230,6 +230,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
   <section id="screen-identity" class="screen">
     <div class="card">
       <h2>بيانات الطالب | Student Details</h2>
+      <div id="signed-bar" style="display:none;background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:10px 14px;margin-bottom:14px;font-weight:800;line-height:1.7"></div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px" id="home-tabs">
         <button type="button" class="btn" data-tab="round" style="background:#2e7d32;color:#fff">🚶 الجولة | Round</button>
         <button type="button" class="btn btn-outline" data-tab="profile">👤 بياناتي | My Profile</button>
@@ -244,7 +245,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <div class="error" id="identity-error"></div>
       </div><!-- /pane-profile -->
       <div style="height:16px"></div>
-      <div style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
+      <div id="signin-card" style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
         <div id="signin-waiting" style="display:none;margin-top:8px;font-weight:800;color:#2e7d32">⏳ مستنيك ترجع… بعد تسجيل الدخول اقفل تبويب جوجل وارجع للتراكر | Waiting for you — close the Google tab and come back</div>
         <div style="height:10px"></div>
         <button type="button" class="btn" id="btn-google-signin" style="display:block;width:100%;text-align:center;background:#fff;border:2px solid #2e7d32;color:#2e7d32">تسجيل دخول Google بالجامعة | Google Sign-in (HU)</button>
@@ -634,6 +635,23 @@ try{
   }
 }catch(e){}
 
+
+/* sign-in gate: signed out = only sign-in; signed in = no sign-in card */
+function gateSignIn(signedIn){
+  if (window.__demo) signedIn = true;
+  $("signin-card").style.display = signedIn ? "none" : "";
+  $("signed-bar").style.display = signedIn ? "block" : "none";
+  $("home-tabs").style.display = signedIn ? "grid" : "none";
+  if (!signedIn){
+    $("pane-round").style.display = "none";
+    $("pane-profile").style.display = "none";
+    $("pane-history").style.display = "none";
+  } else if ($("pane-round").style.display === "none" &&
+             $("pane-profile").style.display === "none" &&
+             $("pane-history").style.display === "none"){
+    $("pane-round").style.display = "";
+  }
+}
 function applyAuthIdentity(user){
   const email = (user.email||"").toLowerCase();
   const name = user.displayName || email.split("@")[0];
@@ -644,6 +662,8 @@ function applyAuthIdentity(user){
   const d = $("identity-display");
   d.style.display = "block";
   d.innerHTML = "👤 " + esc(name) + "<br><span dir='ltr'>" + esc(email) + "</span>";
+  $("signed-bar").innerHTML = "✅ " + esc(name) + " · <span dir='ltr'>" + esc(email) + "</span>";
+  gateSignIn(true);
 }
 $("btn-google-signin").addEventListener("click", function(){
   if (!fbAuth){
@@ -2135,6 +2155,7 @@ applyLang();
   if (fbAuth){
     fbAuth.onAuthStateChanged(function(user){
       if (user && (user.email||"").endsWith("@hu.edu.eg")){ applyAuthIdentity(user); loadProfile(); }
+      else gateSignIn(false);
     });
   }
   if (identity){
@@ -2142,6 +2163,7 @@ applyLang();
     $("f-email").value = identity.email || "";
     $("f-id").value = identity.studentId || "";
   }
+  gateSignIn(!!(identity && round));
   if (identity && round && round.studentId === identity.studentId){
     renderDashboard();
     show("screen-dashboard");
