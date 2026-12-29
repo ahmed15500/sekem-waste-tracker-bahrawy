@@ -146,8 +146,12 @@ table.report img{width:52px;height:52px;object-fit:cover;border-radius:8px;displ
       <div class="error" id="identity-error"></div>
       <div style="height:16px"></div>
       <div style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
-        <b>خطوة أولى | Step 1:</b> سجّل دخول Google بإيميل الجامعة في نفس المتصفح، وبعدين اقفل التبويب وارجع هنا. مش هتشوف أي فورم، التراكر بس.<br>
-        <span dir="ltr">Sign in to Google with your university email in this browser, then close that tab and come back here. You will only use this tracker.</span>
+        <b>خطوة أولى | Step 1:</b><br>
+        1️⃣ دوس الزرار اللي تحت — هيفتح تسجيل دخول Google في تبويب جديد.<br>
+        2️⃣ سجّل دخول بإيميل الجامعة (@hu.edu.eg).<br>
+        3️⃣ اقفل تبويب جوجل وارجع هنا — هتلاقي المربع اتعلّم لوحده، كمّل بياناتك وابدأ.<br>
+        <span dir="ltr">Tap the button, sign in to Google with your university email in the new tab, then close that tab and come back here — the box below ticks itself.</span>
+        <div id="signin-waiting" style="display:none;margin-top:8px;font-weight:800;color:#2e7d32">⏳ مستنيك ترجع… بعد تسجيل الدخول اقفل تبويب جوجل وارجع للتراكر | Waiting for you — close the Google tab and come back</div>
         <div style="height:10px"></div>
         <a class="btn" id="btn-google-signin" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:#fff;border:2px solid #2e7d32;color:#2e7d32">تسجيل دخول Google بالجامعة | Google Sign-in (HU)</a>
         <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-weight:700">
@@ -403,6 +407,46 @@ function validateIdentity(name, email, sid){
 }
 
 $("btn-google-signin").href = FORM_CONFIG.signInUrl;
+
+/* Google cannot redirect back to an external site after sign-in, so the
+   sign-in opens in a new tab and the tracker detects the student's return. */
+const LS_SIGNIN = "sekem-waste-signin-pending";
+$("btn-google-signin").addEventListener("click", function(){
+  try{ localStorage.setItem(LS_SIGNIN, String(Date.now())); }catch(e){}
+  $("signin-waiting").style.display = "block";
+});
+function onReturnFromSignin(){
+  let t = 0;
+  try{ t = Number(localStorage.getItem(LS_SIGNIN) || 0); }catch(e){}
+  if (!t || Date.now() - t > 30*60*1000) return;
+  try{ localStorage.removeItem(LS_SIGNIN); }catch(e){}
+  $("signin-waiting").style.display = "none";
+  if (!$("f-signedin").checked){
+    $("f-signedin").checked = true;
+    toast("تمام ✓ سجّلت دخول — كمّل بياناتك وابدأ الجولة | Signed in ✓ Complete your details and start");
+    $("btn-start").scrollIntoView({behavior:"smooth", block:"center"});
+  }
+}
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "visible") onReturnFromSignin();
+});
+window.addEventListener("focus", onReturnFromSignin);
+
+/* keep typed identity safe while switching tabs/apps */
+["f-name","f-email","f-id"].forEach(function(id){
+  $(id).addEventListener("input", function(){
+    saveJSON("sekem-waste-identity-draft",
+      {name:$("f-name").value, email:$("f-email").value, studentId:$("f-id").value});
+  });
+});
+(function(){
+  const d = loadJSON("sekem-waste-identity-draft");
+  if (d && !identity){
+    if (d.name) $("f-name").value = d.name;
+    if (d.email) $("f-email").value = d.email;
+    if (d.studentId) $("f-id").value = d.studentId;
+  }
+})();
 
 $("btn-start").addEventListener("click", function(){
   const name = $("f-name").value.trim();
