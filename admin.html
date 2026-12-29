@@ -54,6 +54,8 @@ td img{width:64px;height:64px;object-fit:cover;border-radius:10px;cursor:pointer
 .toast.show{transform:translateX(50%) translateY(0)}
 #photo-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:70;align-items:center;justify-content:center;padding:16px}
 #photo-modal img{max-width:100%;max-height:90vh;border-radius:14px}
+img[data-full]{cursor:zoom-in}
+#photo-modal-close{position:absolute;top:16px;inset-inline-end:16px;background:#fff;border:0;border-radius:50%;width:44px;height:44px;font-size:22px;cursor:pointer}
 #pdfRoot{position:fixed;top:0;left:0;width:794px;z-index:-1;pointer-events:none}
 .pdf-page{width:794px;height:1123px;background:#fff;padding:38px 42px;font-family:'Cairo',sans-serif;color:#263238;overflow:hidden}
 .pdf-page h1{color:#1b5e20;font-size:26px;margin:0 0 4px;text-align:center}
@@ -234,7 +236,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
     <button class="btn btn-primary" id="history-close" style="width:100%">إغلاق | Close</button>
   </div>
 </div>
-<div id="photo-modal"><img id="photo-modal-img" alt=""></div>
+<div id="photo-modal"><button id="photo-modal-close" aria-label="Close">✕</button><img id="photo-modal-img" alt=""></div>
 <div id="pdfRoot" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
@@ -514,6 +516,16 @@ function render(){
     : "اختار نقطة معينة من الفلتر فوق عشان تصدّر تقريرها المنفصل.";
 }
 $("photo-modal").addEventListener("click", function(){ $("photo-modal").style.display="none"; });
+/* delegated photo zoom: works in every table, survives re-renders */
+document.addEventListener("click", function(e){
+  const img = e.target.closest ? e.target.closest("img[data-full]") : null;
+  if (!img) return;
+  $("photo-modal-img").src = img.src;
+  $("photo-modal").style.display = "flex";
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "Escape") $("photo-modal").style.display = "none";
+});
 
 function pointReportData(){
   const point = $("f-point").value;
