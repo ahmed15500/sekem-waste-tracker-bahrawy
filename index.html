@@ -713,7 +713,7 @@ function lockRef(n){ return fbDb.collection("dayLocks").doc(roundDayKey() + "_" 
 function dayLockOther(n){
   if (!team || !team.dayLocks) return null;
   const lk = team.dayLocks[n];
-  if (!lk || lk.roundCode === team.code) return null;
+  if (!lk || lk.roundCode === team.code || lk.ownerUid === myUid()) return null; /* own lock never blocks its owner */
   if (lk.status === "done") return lk;
   if (lk.status === "claimed" && !(lk.claimExpiresAt && lk.claimExpiresAt.toMillis() < Date.now())) return lk;
   return null;
@@ -1153,6 +1153,8 @@ function renderDashboard(){
       sync = rec.submitted
         ? '<div class="sync">🟢 مسجل رسميًا | Officially recorded</div>'
         : '<div class="sync pending">⏳ بانتظار الإرسال | Pending sync</div>';
+    } else if (team && team.dayLocks && team.dayLocks[p.n] && team.dayLocks[p.n].ownerUid === myUid() && team.dayLocks[p.n].roundCode !== team.code && !(team.points[p.n] && team.points[p.n].status === "done")){
+      status = "✋ محجوزة ليك — كمّلها هنا | Claimed by you — complete it here";
     } else if (dayLockOther(p.n)){
       const lk = dayLockOther(p.n);
       status = (lk.status === "done" ? "✅ تمت النهارده: " : "🔒 محجوزة النهارده: ") + (lk.ownerName || "") + " | Locked today";
