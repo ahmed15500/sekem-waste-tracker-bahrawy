@@ -1666,7 +1666,7 @@ function compressPhoto(file){
 
 /* Drive photo folders: SEKEM Waste Photos / date / student / point.
    Set DRIVE_UPLOAD_URL to the Apps Script web-app URL (drive-upload.gs). */
-const DRIVE_UPLOAD_URL = "";
+const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz5k8Y5nfybLMCSsQFpMk-N4GEEb9nAFWnhL5f8PU8D0UxbEXxD7rFjzRmnSQc1uhIW/exec";
 function uploadPhotoToDrive(rec, dataUrl){
   if (!DRIVE_UPLOAD_URL || !dataUrl) return;
   const payload = {
