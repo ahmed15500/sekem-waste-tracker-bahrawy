@@ -645,6 +645,7 @@ function applyTeamPointUI(n){
   const claimBtn = $("btn-claim"), relBtn = $("btn-release-claim");
   claimBtn.style.display = "none"; relBtn.style.display = "none";
   $("btn-capture").disabled = false;
+  $("btn-capture").style.display = ""; $("rating-card").style.display = "";
   if (!team) return;
   const tp = team.points[n];
   const mine = tp && tp.ownerUid === myUid();
@@ -656,14 +657,18 @@ function applyTeamPointUI(n){
     if (tp.photo){
       const img = $("photo-preview"); img.src = tp.photo; img.style.display = "block";
     }
-    $("btn-capture").disabled = true;
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
+    $("rating-card").style.display = "none";
     $("btn-save-point").disabled = true;
     return;
   }
   if (tp && tp.status === "claimed" && !mine && !claimExpired(tp)){
     ex.style.display = "block";
-    ex.textContent = "✋ النقطة محجوزة لـ " + (tp.ownerName||"") + " | Claimed by " + (tp.ownerName||"");
-    $("btn-capture").disabled = true;
+    ex.textContent = "🔒 النقطة محجوزة لـ " + (tp.ownerName||"") + " — هو بس اللي ينفذها، والقائد يقدر يحرر الحجز بس ميقدرش ينفذها مكانه | Locked: claimed by " + (tp.ownerName||"") + " — only they can do it; the leader may release the claim but cannot do it instead.";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
+    $("rating-card").style.display = "none";
     if (team.isLeader) relBtn.style.display = "block";
     return;
   }
@@ -862,7 +867,7 @@ function updateSaveBtn(){
 function teamLockGuard(){
   if (!team || !currentPoint) return false;
   const tp = team.points[currentPoint];
-  if (tp && tp.ownerUid !== authUser.uid && (tp.status === "done" ||
+  if (tp && tp.ownerUid !== myUid() && (tp.status === "done" ||
       (tp.status === "claimed" && !claimExpired(tp)))){
     toast("🔒 النقطة دي بتاعة " + (tp.ownerName||"طالب تاني") + " | This point belongs to " + (tp.ownerName||"another student"));
     applyTeamPointUI(currentPoint);
