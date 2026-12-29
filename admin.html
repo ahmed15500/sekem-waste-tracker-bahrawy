@@ -186,6 +186,22 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   </div>
 
   <div class="card">
+    <h2>📊 تقرير مجمع لكل النقاط بالتاريخ | Consolidated Report (All Points by Date)</h2>
+    <p class="muted">اختار الأيام، والتقرير هيتجمع على تاريخ الجولة اللي الطالب اختاره، متقسم يوم بيوم لكل النقاط.</p>
+    <div class="row">
+      <div><label>من | From</label><input type="date" id="cons-from" style="width:100%"></div>
+      <div><label>إلى | To</label><input type="date" id="cons-to" style="width:100%"></div>
+    </div>
+    <div style="height:10px"></div>
+    <div class="row">
+      <button class="btn btn-outline" id="btn-cons-preview">معاينة | Preview</button>
+      <button class="btn btn-primary" id="btn-cons-pdf">حفظ التقرير المجمع PDF | Save Consolidated PDF</button>
+      <button class="btn btn-wa" id="btn-cons-wa">ملخص واتساب | WhatsApp Summary</button>
+    </div>
+    <div id="cons-preview" style="line-height:1.9;margin-top:12px"></div>
+  </div>
+
+  <div class="card">
     <h2>تقرير منفصل لكل شركة / مسؤول نقطة | Per-Company Report</h2>
     <p class="muted">اختار النقطة من فلتر «النقطة / الشركة» فوق والفترة (أسبوعي/شهري)، وبعدين صدّر تقريرها لوحدها PDF أو ابعت ملخصه واتساب لمدير الشركة أو مسؤول النقطة.</p>
     <label>لغة التقرير | Report Language</label>
@@ -590,6 +606,115 @@ $("btn-point-wa").addEventListener("click", function(){
     (last ? RL("آخر متابعة | Latest")+": "+fmt(last.dateISO)+" — "+ratingLabel(last.data.rating)+" ("+(last.data.ownerName||"")+")\n" : "")+
     RL("إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy");
   window.open("https://wa.me/?text="+encodeURIComponent(text), "_blank");
+});
+
+
+/* ===== consolidated report by date ===== */
+function consData(){
+  const from = $("cons-from").value, to = $("cons-to").value;
+  const list = records.filter(function(r){
+    if (r.data.status !== "done") return false;
+    const d = r.data.roundDate || (roundsMeta[r.code]||{}).roundDate ||
+      (r.dateISO ? cairoDay(new Date(r.dateISO)) : "");
+    r._day = d;
+    return (!from || d >= from) && (!to || d <= to);
+  }).sort(function(a,b){ return a._day.localeCompare(b._day) || a.n - b.n; });
+  const byDay = {};
+  list.forEach(function(r){ (byDay[r._day] = byDay[r._day] || []).push(r); });
+  return {from: from, to: to, list: list, byDay: byDay};
+}
+function consSummaryHTML(data){
+  const c = {excellent:0,good:0,acceptable:0,bad:0};
+  data.list.forEach(function(r){ if (c[r.data.rating]!=null) c[r.data.rating]++; });
+  return '<div class="summary-grid">' + ["excellent","good","acceptable","bad"].map(function(k){
+    return '<div class="cell '+k+'"><b>'+c[k]+'</b>'+ratingLabel(k)+'</div>'; }).join("") + "</div>";
+}
+$("btn-cons-preview").addEventListener("click", function(){
+  const data = consData();
+  if (!data.list.length){ $("cons-preview").textContent = "مفيش نقاط منجزة في الأيام دي | No done points in this range"; return; }
+  $("cons-preview").innerHTML = consSummaryHTML(data) + Object.keys(data.byDay).sort().map(function(day){
+    const rows = data.byDay[day];
+    return "<div style='font-weight:900;color:#1b5e20;margin-top:12px'>📅 " + esc(day) +
+      " — " + rows.length + "/24</div>" + rows.map(function(r){
+        const p = POINTS[r.n-1];
+        return "<div>" + r.n + " – " + esc(REPORT_LANG==="ar" ? p.ar : p.en) + " · " +
+          ratingLabel(r.data.rating) + " · " + esc(r.data.ownerName||"") +
+          " · <span dir='ltr'>" + esc(r.code) + "</span></div>";
+      }).join("");
+  }).join("");
+});
+$("btn-cons-wa").addEventListener("click", function(){
+  const data = consData();
+  if (!data.list.length){ toast("مفيش بيانات في الأيام دي | No data"); return; }
+  const lines = Object.keys(data.byDay).sort().map(function(day){
+    const rows = data.byDay[day];
+    const bad = rows.filter(function(r){ return r.data.rating === "bad"; }).length;
+    return "📅 " + day + ": " + rows.length + "/24 نقطة" + (bad ? " · 🚨 سيء: " + bad : "");
+  });
+  const text = RL("تقرير مخلفات مجتمع سيكم المجمع | SEKEM Waste Consolidated Report") + "\n" +
+    RL("الفترة | Period") + ": " + (data.from||"…") + " ← " + (data.to||"…") + "\n" +
+    lines.join("\n") + "\n" + RL("إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy");
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+});
+$("btn-cons-pdf").addEventListener("click", function(){
+  const data = consData();
+  if (!data.list.length){ toast("مفيش بيانات في الأيام دي | No data"); return; }
+  const root = $("pdfRoot"); root.innerHTML = "";
+  const cover = document.createElement("div"); cover.className = "pdf-page";
+  cover.innerHTML = "<h1>🌿 " + RL("تقرير مخلفات مجتمع سيكم المجمع | SEKEM Waste Consolidated Report") + "</h1>" +
+    "<p style='font-weight:700;line-height:1.9'>" + RL("الفترة | Period") + ": <span dir='ltr'>" +
+    (data.from||"…") + " → " + (data.to||"…") + "</span><br>" +
+    RL("إجمالي النقاط المنجزة | Total done points") + ": " + data.list.length + "<br>" +
+    RL("إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy") + "</p>" + consSummaryHTML(data) +
+    Object.keys(data.byDay).sort().map(function(day){
+      return "<p style='font-weight:900'>📅 " + esc(day) + " — " + data.byDay[day].length + "/24</p>";
+    }).join("");
+  root.appendChild(cover);
+  Object.keys(data.byDay).sort().forEach(function(day){
+    const rows = data.byDay[day];
+    for (let i=0;i<rows.length;i+=12){
+      const page = document.createElement("div"); page.className = "pdf-page";
+      page.innerHTML = "<h2 style='color:#1b5e20'>📅 " + esc(day) + "</h2>" +
+        "<table><thead><tr><th>#</th><th>" + RL("النقطة | Point") + "</th><th>" +
+        RL("التقييم | Rating") + "</th><th>" + RL("الطالب | Student") + "</th><th>" +
+        RL("وقت الرفع | Uploaded") + "</th></tr></thead><tbody>" +
+        rows.slice(i,i+12).map(function(r){
+          const p = POINTS[r.n-1];
+          return "<tr><td>" + r.n + "</td><td>" + esc(REPORT_LANG==="ar" ? p.ar : p.en) +
+            "</td><td>" + ratingLabel(r.data.rating) + "</td><td>" + esc(r.data.ownerName||"") +
+            "</td><td>" + fmt(r.dateISO) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      root.appendChild(page);
+    }
+    for (let i=0;i<rows.length;i+=2){
+      const page = document.createElement("div"); page.className = "pdf-page";
+      page.innerHTML = rows.slice(i,i+2).map(function(r){
+        const p = POINTS[r.n-1];
+        return '<div class="pdf-photo">' + (r.data.photo ? '<img src="'+r.data.photo+'">' : "") +
+          '<div class="cap">📅 ' + esc(day) + " · " + r.n + " – " +
+          esc(REPORT_LANG==="ar" ? p.ar : p.en) + " — " + ratingLabel(r.data.rating) +
+          (r.data.notes ? "<br>📝 " + esc(r.data.notes) : "") + "</div></div>";
+      }).join("");
+      root.appendChild(page);
+    }
+  });
+  const pages = Array.prototype.slice.call(root.children);
+  toast("جاري تجهيز الـ PDF… | Preparing PDF…");
+  const pdf = new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"});
+  let chain = Promise.resolve();
+  pages.forEach(function(pageEl, idx){
+    chain = chain.then(function(){
+      return html2canvas(pageEl,{scale:1.6,useCORS:true,backgroundColor:"#ffffff"}).then(function(canvas){
+        if (idx>0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL("image/jpeg",0.85),"JPEG",0,0,210,297);
+      });
+    });
+  });
+  chain.then(function(){
+    pdf.save("SEKEM-Consolidated-" + (data.from||"all") + "-to-" + (data.to||"all") + ".pdf");
+    root.innerHTML = "";
+    toast("اتحفظ الـ PDF ✓ | PDF saved ✓");
+  }).catch(function(){ toast("مشكلة في تجهيز الـ PDF | PDF error"); });
 });
 
 $("btn-point-pdf").addEventListener("click", function(){
