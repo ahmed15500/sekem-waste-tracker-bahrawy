@@ -81,7 +81,23 @@ details.mapbox img{width:100%;display:block}
 .backbtn{border:1.5px solid var(--line);background:#fff;border-radius:12px;min-height:48px;padding:8px 16px;font-weight:800;font-size:15px;color:var(--green);cursor:pointer}
 .point-title{font-size:20px;font-weight:900;color:var(--green);line-height:1.5;margin:0}
 .point-title .en{display:block;font-size:14.5px;color:var(--muted);font-weight:700;direction:ltr;text-align:right}
-.photo-preview{width:100%;border-radius:14px;display:none;margin-top:12px;border:1px solid var(--line)}
+.photo-preview{width:100%;border-radius:14px;display:none;margin-top:8px;border:1px solid var(--line)}
+.photo-slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:520px){.photo-slots{grid-template-columns:1fr}}
+.photo-slot{border:2px dashed #a5c4a7;border-radius:16px;padding:12px;background:#fbfefb}
+.photo-slot.filled{border-style:solid;border-color:var(--leaf);background:#eef6ee}
+.photo-slot h3{margin:0 0 4px;font-size:17px;color:var(--green)}
+.photo-slot .slot-status{font-weight:800;font-size:13.5px;color:var(--muted);margin:8px 0 0}
+.photo-slot .btn{min-height:48px;font-size:15px;margin-top:8px}
+.thumb-pair{display:flex;gap:6px}
+.thumb-pair figure{margin:0;text-align:center}
+.thumb-pair figcaption{font-size:11px;font-weight:800;color:var(--green)}
+.pdf-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pdf-photos figure{margin:0}
+.pdf-photos img{width:100%;height:300px;object-fit:cover;border-radius:12px;border:1px solid #cfd8c9}
+.pdf-photos figcaption{font-weight:800;color:#1b5e20;padding-top:5px}
+.pdf-photos.single{grid-template-columns:1fr}
+.pdf-photos.single img{height:375px}
 .meta{font-size:14.5px;line-height:1.9;font-weight:600}
 .meta b{color:var(--green)}
 .meta a{color:var(--green2);font-weight:800}
@@ -362,7 +378,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 
     <div class="footer-actions">
       <button class="btn btn-ghost" id="btn-new-round">جولة جديدة | New Round</button>
-      <p class="notice" id="privacy-note" style="margin-top:14px">🔒 خصوصية: صورتك وموقعك ووقت التسجيل بيتحفظوا لمتابعة نقاط المخلفات بس، وبيشوفهم المشرفون. تجنب تصوير الوجوه والأطفال ولوحات السيارات. | Privacy: your photo, GPS and timestamp are stored only for waste-point monitoring and seen by supervisors. Avoid photographing faces, children and license plates.</p>
+      <p class="notice" id="privacy-note" style="margin-top:14px">🔒 خصوصية: صورك وموقعك ووقت التسجيل بيتحفظوا لمتابعة نقاط المخلفات بس، وبيشوفهم المشرفون. تجنب تصوير الوجوه والأطفال ولوحات السيارات. | Privacy: your photos, GPS and timestamp are stored only for waste-point monitoring and seen by supervisors. Avoid photographing faces, children and license plates.</p>
       <button class="btn btn-danger-ghost" id="btn-signout">تسجيل الخروج | Sign Out</button>
       <button class="btn btn-danger-ghost" id="btn-change-student">تغيير الطالب | Change Student</button>
     </div>
@@ -380,16 +396,30 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <button class="btn" id="btn-claim" style="display:none;width:100%;background:#2e7d32;color:#fff;margin-bottom:10px">✋ احجز النقطة دي ليا | Claim This Point</button>
       <button class="btn" id="btn-release-claim" style="display:none;width:100%;background:#fff;border:2px solid #c62828;color:#c62828;margin-bottom:10px">تحرير الحجز (القائد) | Release Claim (Leader)</button>
       <div style="height:14px"></div>
-      <button class="btn btn-primary" id="btn-capture">📍📷 تفعيل الموقع والتقاط صورة | Enable Location &amp; Capture Photo</button>
-      <button class="btn btn-outline" id="btn-open-camera" style="display:none;margin-top:10px">📷 فتح الكاميرا | Open Camera</button>
-      <button class="btn btn-outline" id="btn-upload-photo" style="margin-top:10px">🖼️ أو حمّل صورة من الجهاز | Or upload a photo</button>
-      <p style="font-weight:800;color:#c62828;margin:10px 0 0">الصورة إجبارية: تصوير مباشر أو تحميل صورة — مفيش حفظ من غير صورة | Photo is mandatory: capture or upload — no save without a photo</p>
+      <button class="btn btn-primary" id="btn-capture">📍 تفعيل الموقع | Enable Location</button>
+      <p style="font-weight:800;color:#c62828;margin:10px 0 0">صورتين إجباريتين لكل نقطة: مخلفات صلبة + مخلفات طعام — تصوير مباشر أو تحميل، ومفيش حفظ من غير الصورتين | Two photos are mandatory per point: solid waste + food waste — capture or upload; no save without both</p>
+      <div class="photo-slots" id="photo-slots">
+        <div class="photo-slot" id="slot-solid">
+          <h3 id="title-solid">🗑️ مخلفات صلبة | Solid waste</h3>
+          <img class="photo-preview" id="preview-solid" alt="مخلفات صلبة | Solid waste">
+          <p class="slot-status" id="status-solid">لسه ما اتصورتش | Not captured yet</p>
+          <button class="btn btn-primary slot-capture" data-slot="solid">📷 تصوير | Capture</button>
+          <button class="btn btn-outline slot-upload" data-slot="solid">🖼️ أو حمّل من الجهاز | Or upload</button>
+          <button class="btn btn-danger-ghost slot-remove" data-slot="solid" style="display:none">🗑️ حذف الصورة | Remove photo</button>
+        </div>
+        <div class="photo-slot" id="slot-food">
+          <h3 id="title-food">🍎 مخلفات طعام | Food waste</h3>
+          <img class="photo-preview" id="preview-food" alt="مخلفات طعام | Food waste">
+          <p class="slot-status" id="status-food">لسه ما اتصورتش | Not captured yet</p>
+          <button class="btn btn-primary slot-capture" data-slot="food">📷 تصوير | Capture</button>
+          <button class="btn btn-outline slot-upload" data-slot="food">🖼️ أو حمّل من الجهاز | Or upload</button>
+          <button class="btn btn-danger-ghost slot-remove" data-slot="food" style="display:none">🗑️ حذف الصورة | Remove photo</button>
+        </div>
+      </div>
       <input type="file" id="camera-input" accept="image/*,.heic,.heif" capture="environment" hidden>
       <input type="file" id="upload-input" accept="image/*,.heic,.heif" hidden>
       <div class="error" id="gps-error"></div>
-      <img class="photo-preview" id="photo-preview" alt="صورة النقطة | Point photo">
       <div class="meta" id="capture-meta" style="margin-top:10px"></div>
-      <button class="btn btn-ghost" id="btn-retake" style="display:none">إعادة التقاط الصورة | Retake Photo</button>
     </div>
 
     <div class="card" id="rating-card">
@@ -526,9 +556,8 @@ let identity = loadJSON(LS_IDENTITY);
 let round = loadJSON(LS_ROUND);
 let currentPoint = null;      // point number being captured
 let pendingGPS = null;        // {lat,lng,accuracy}
-let pendingPhotoBlob = null;  // compressed JPEG blob (new capture)
-let pendingPhotoTime = null;  // Date of capture
-let pendingPhotoSource = "camera";
+let pendingPhotos = {solid:null, food:null}; // kind -> {blob, time, source}
+let activeSlot = "solid";     // slot the camera/upload input is feeding
 let selectedRating = null;
 let busyPDF = false;
 
@@ -598,7 +627,38 @@ const idb = {
     });});
   }
 };
-function photoKey(n){ return "p" + n; }
+function photoKey(n, kind){ return "p" + n + "-" + (kind || "solid"); }
+const PHOTO_KINDS = ["solid", "food"];
+function kindLabel(kind){
+  return kind === "food" ? "مخلفات طعام | Food waste"
+       : kind === "legacy" ? "صورة النقطة | Point photo"
+       : "مخلفات صلبة | Solid waste";
+}
+function kindShort(kind){
+  return kind === "food" ? "طعام | Food" : kind === "legacy" ? "صورة | Photo" : "صلبة | Solid";
+}
+/* A point doc -> labelled photo list. New points: photo=solid + photoFood=food.
+   Old one-photo points keep showing their single photo as a legacy photo. */
+function photosOfDoc(d){
+  const out = [];
+  if (!d) return out;
+  if (d.photo) out.push({kind: d.photoFood ? "solid" : "legacy", src: d.photo});
+  if (d.photoFood) out.push({kind: "food", src: d.photoFood});
+  return out;
+}
+function thumbsHTML(list){
+  if (!list || !list.length) return "—";
+  return '<div class="thumb-pair">' + list.map(function(ph){
+    return "<figure><img src='" + ph.src + "'><figcaption>" + kindShort(ph.kind) + "</figcaption></figure>";
+  }).join("") + "</div>";
+}
+function pdfPhotosHTML(list){
+  if (!list || !list.length)
+    return "<div style='height:300px;background:#eee;border-radius:12px'></div>";
+  return '<div class="pdf-photos' + (list.length === 1 ? " single" : "") + '">' + list.map(function(ph){
+    return "<figure><img src='" + ph.src + "'><figcaption>" + RL(kindLabel(ph.kind)) + "</figcaption></figure>";
+  }).join("") + "</div>";
+}
 
 /* ---------- screens ---------- */
 function show(id){
@@ -813,7 +873,8 @@ function enterTeam(code, me, roundData){
           rating:data.rating, notes:data.notes||"", isUpdate:false,
           photoDateTime:data.photoDateTime, roundDate:data.roundDate || null, lat:data.lat, lng:data.lng,
           accuracy:data.accuracy, mapsLink:data.mapsLink,
-          photoFileName:data.photoFileName, submitted:true,
+          photoFileName:data.photoFileName, photoFoodFileName:data.photoFoodFileName || null,
+          hasFoodPhoto:!!data.photoFood, submitted:true,
           ownerName:data.ownerName, ownerUid:data.ownerUid
         };
       }
@@ -893,11 +954,59 @@ $("btn-join-team").addEventListener("click", function(){
       {merge:true}).then(function(){ enterTeam(code, me, doc.data()); });
   }).catch(function(){ toast("مشكلة في الانضمام، حاول تاني | Could not join team"); });
 });
+function paintSlot(kind){
+  const ph = pendingPhotos[kind];
+  const img = $("preview-" + kind), st = $("status-" + kind);
+  $("slot-" + kind).classList.toggle("filled", !!ph);
+  if (ph){
+    img.src = URL.createObjectURL(ph.blob); img.style.display = "block";
+    st.textContent = "✓ اتصورت " + fmtCairoShort(ph.time.toISOString()) + " | Captured " + fmtCairoShort(ph.time.toISOString());
+  } else {
+    img.style.display = "none"; img.removeAttribute("src");
+    st.textContent = "لسه ما اتصورتش | Not captured yet";
+  }
+  document.querySelectorAll('.slot-remove[data-slot="' + kind + '"]').forEach(function(b){
+    b.style.display = ph ? "flex" : "none";
+  });
+}
+function paintAllSlots(){ PHOTO_KINDS.forEach(paintSlot); }
+function setSlotButtonsEnabled(on){
+  document.querySelectorAll(".slot-capture,.slot-upload,.slot-remove").forEach(function(b){ b.disabled = !on; });
+}
+function setSlotButtonsVisible(on){
+  document.querySelectorAll(".slot-capture,.slot-upload").forEach(function(b){ b.style.display = on ? "flex" : "none"; });
+  document.querySelectorAll(".slot-remove").forEach(function(b){
+    b.style.display = on && pendingPhotos[b.dataset.slot] ? "flex" : "none";
+  });
+}
+/* Show a saved point's photos in the slots (viewing someone else's point, or
+   your own already-recorded point before re-capturing). Legacy one-photo
+   points show their single photo under a neutral title. */
+function paintSavedPhotos(tp, opts){
+  const list = photosOfDoc(tp);
+  const legacy = list.length === 1 && list[0].kind === "legacy";
+  $("slot-food").style.display = legacy && !(opts && opts.keepFoodSlot) ? "none" : "";
+  $("title-solid").textContent = legacy ? "📷 صورة النقطة | Point photo" : "🗑️ مخلفات صلبة | Solid waste";
+  PHOTO_KINDS.forEach(function(kind){
+    const ph = list.filter(function(x){ return x.kind === kind || (legacy && kind === "solid"); })[0];
+    const img = $("preview-" + kind), st = $("status-" + kind);
+    if (ph && !pendingPhotos[kind]){
+      img.src = ph.src; img.style.display = "block";
+      st.textContent = "مسجلة قبل كده | Already recorded";
+    }
+  });
+}
+function resetSlotTitles(){
+  $("slot-food").style.display = "";
+  $("title-solid").textContent = "🗑️ مخلفات صلبة | Solid waste";
+}
 function applyTeamPointUI(n){
   const claimBtn = $("btn-claim"), relBtn = $("btn-release-claim");
   claimBtn.style.display = "none"; relBtn.style.display = "none";
   $("btn-capture").disabled = false;
-  $("btn-capture").style.display = ""; $("btn-upload-photo").style.display = ""; $("rating-card").style.display = "";
+  $("btn-capture").style.display = ""; $("photo-slots").style.display = ""; $("rating-card").style.display = "";
+  resetSlotTitles();
+  setSlotButtonsVisible(true); setSlotButtonsEnabled(true);
   if (!team) return;
   const lk = dayLockOther(n);
   if (lk){
@@ -905,9 +1014,8 @@ function applyTeamPointUI(n){
     ex0.style.display = "block";
     ex0.textContent = "🔒 النقطة دي " + (lk.status === "done" ? "خلصت" : "محجوزة") + " النهارده بواسطة " + (lk.ownerName||"") +
       " في جولة تانية — مينفعش تتكرر في نفس اليوم | Locked today by " + (lk.ownerName||"") + " in another round.";
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
-    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
-    $("rating-card").style.display = "none";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("photo-slots").style.display = "none"; $("rating-card").style.display = "none";
     return;
   }
   const tp = team.points[n];
@@ -917,11 +1025,9 @@ function applyTeamPointUI(n){
     ex.style.display = "block";
     ex.textContent = "✅ تمت بواسطة " + (tp.ownerName||"") + " — " + RATINGS[tp.rating] + " · " +
       fmtCairo(tp.photoDateTime) + " | Done by " + (tp.ownerName||"") + ". You can view it, only its owner can edit it.";
-    if (tp.photo){
-      const img = $("photo-preview"); img.src = tp.photo; img.style.display = "block";
-    }
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
-    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
+    paintSavedPhotos(tp);
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    setSlotButtonsVisible(false);
     $("rating-card").style.display = "none";
     $("btn-save-point").disabled = true;
     return;
@@ -929,18 +1035,20 @@ function applyTeamPointUI(n){
   if (tp && tp.status === "claimed" && !mine && !claimExpired(tp)){
     ex.style.display = "block";
     ex.textContent = "🔒 النقطة محجوزة لـ " + (tp.ownerName||"") + " — هو بس اللي ينفذها، والقائد يقدر يحرر الحجز بس ميقدرش ينفذها مكانه | Locked: claimed by " + (tp.ownerName||"") + " — only they can do it; the leader may release the claim but cannot do it instead.";
-    $("btn-capture").disabled = true; $("btn-capture").style.display = "none"; $("btn-upload-photo").style.display = "none";
-    $("btn-open-camera").style.display = "none"; $("btn-retake").style.display = "none";
-    $("rating-card").style.display = "none";
+    $("btn-capture").disabled = true; $("btn-capture").style.display = "none";
+    $("photo-slots").style.display = "none"; $("rating-card").style.display = "none";
     if (team.isLeader) relBtn.style.display = "block";
     return;
   }
   if (!mine){
     claimBtn.style.display = "block";
     $("btn-capture").disabled = true;
+    setSlotButtonsEnabled(false);
+  } else if (tp && tp.status === "done"){
+    paintSavedPhotos(tp, {keepFoodSlot:true});
   } else if (tp && tp.status === "claimed"){
     ex.style.display = "block";
-    ex.textContent = "✋ النقطة محجوزة ليك — صوّر وقيّم واحفظ | This point is claimed by you";
+    ex.textContent = "✋ النقطة محجوزة ليك — صوّر الصورتين وقيّم واحفظ | This point is claimed by you — capture both photos, rate and save";
   }
 }
 $("btn-claim").addEventListener("click", function(){
@@ -1005,18 +1113,30 @@ function blobToDataURL(blob){
     r.readAsDataURL(blob);
   });
 }
-function shrinkDataURL(dataUrl){
+function shrinkDataURL(dataUrl, maxDim, quality){
   return new Promise(function(res){
     const img = new Image();
     img.onload = function(){
-      const max = 900, scale = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
+      const max = maxDim || 900, scale = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement("canvas");
       c.width = Math.round(img.naturalWidth*scale); c.height = Math.round(img.naturalHeight*scale);
       c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      res(c.toDataURL("image/jpeg", 0.6));
+      res(c.toDataURL("image/jpeg", quality || 0.6));
     };
     img.onerror = function(){ res(dataUrl); };
     img.src = dataUrl;
+  });
+}
+/* Two photos share one Firestore doc (1MB limit): fit each under ~400KB of
+   base64 so solid + food + fields always fit. */
+function fitPhotoDataURL(blob){
+  return blobToDataURL(blob).then(function(url){
+    const steps = [[900,0.6],[768,0.55],[640,0.5]];
+    function go(i){
+      if (url.length <= 400000 || i >= steps.length) return Promise.resolve(url);
+      return shrinkDataURL(url, steps[i][0], steps[i][1]).then(function(u){ url = u; return go(i+1); });
+    }
+    return go(0);
   });
 }
 
@@ -1219,15 +1339,27 @@ function loadMyHistory(listId, sumId){
       Object.keys(teams).length + " | My done points: " + done.length +
       " · Teams I joined: " + Object.keys(teams).length;
     if (!rows.length){ list.textContent = "لسه مفيش نقاط مسجلة باسمك | No points recorded for you yet"; return; }
-    let lastDate = "";
-    list.innerHTML = rows.map(function(r){
-      const p = POINTS[r.point-1];
-      const head = r.date !== lastDate ? (lastDate = r.date,
-        "<div style='font-weight:900;color:#1b5e20;margin-top:12px'>📅 " + esc(r.date) + "</div>") : "";
-      return head + "<div>" + (r.status==="done" ? "✅" : "✋") + " نقطة " + r.point + ": " +
-        esc(p ? p.ar : "") + " · فريق <b dir='ltr'>" + esc(r.roundCode||"") + "</b>" +
-        (r.rating ? " · " + esc(RATINGS[r.rating]||r.rating) : " · محجوزة") + "</div>";
-    }).join("");
+    return Promise.all(rows.map(function(r){
+      if (r.status !== "done" || !r.roundCode) return Promise.resolve();
+      return fbDb.collection("rounds").doc(r.roundCode).collection("points").doc(String(r.point))
+        .get().then(function(doc){ r._doc = doc.exists ? doc.data() : {}; })
+        .catch(function(){ r._doc = {}; });
+    })).then(function(){
+      let lastDate = "";
+      list.innerHTML = rows.map(function(r){
+        const p = POINTS[r.point-1];
+        const head = r.date !== lastDate ? (lastDate = r.date,
+          "<div style='font-weight:900;color:#1b5e20;margin-top:12px'>📅 " + esc(r.date) + "</div>") : "";
+        const thumbs = r._doc ? thumbsHTML(photosOfDoc(r._doc)) : "";
+        return head + "<div>" + (r.status==="done" ? "✅" : "✋") + " نقطة " + r.point + ": " +
+          esc(p ? p.ar : "") + " · فريق <b dir='ltr'>" + esc(r.roundCode||"") + "</b>" +
+          (r.rating ? " · " + esc(RATINGS[r.rating]||r.rating) : " · محجوزة") +
+          (thumbs !== "—" ? "<div style='margin:6px 0'>" + thumbs + "</div>" : "") + "</div>";
+      }).join("");
+      list.querySelectorAll(".thumb-pair img").forEach(function(img){
+        img.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:10px;display:block";
+      });
+    });
   }).catch(function(){
     list.textContent = "مشكلة في تحميل التاريخ، حاول تاني | Could not load history";
   });
@@ -1297,7 +1429,7 @@ function exportMyPointsPdf(){
       const page = document.createElement("div"); page.className = "pdf-page";
       page.innerHTML = rows.slice(i,i+2).map(function(r){
         const p = POINTS[r.point-1], d = r._doc || {};
-        return '<div class="pdf-photo">' + (d.photo ? '<img src="'+d.photo+'">' : "") +
+        return '<div class="pdf-photo">' + pdfPhotosHTML(photosOfDoc(d)) +
           '<div class="cap">📅 ' + esc(r.date||"") + " · " + r.point + " – " +
           esc(REPORT_LANG==="ar" ? p.ar : p.en) + " — " + ratingLabel(r.rating) +
           (d.notes ? "<br>📝 " + esc(d.notes) : "") + "</div></div>";
@@ -1375,6 +1507,7 @@ function renderDashboard(){
     const tp = team ? team.points[p.n] : null;
     if (rec){
       status = "✓ " + RATINGS[rec.rating] + " · " + fmtCairoShort(rec.photoDateTime) +
+        (rec.hasFoodPhoto ? " · 📷📷" : " · 📷") +
         (rec.ownerName ? " · " + rec.ownerName : "");
       sync = rec.submitted
         ? '<div class="sync">🟢 مسجل رسميًا | Officially recorded</div>'
@@ -1420,7 +1553,7 @@ function renderDashboard(){
 /* ---------- point capture ---------- */
 function openPoint(n){
   currentPoint = n;
-  pendingGPS = null; pendingPhotoBlob = null; pendingPhotoTime = null; selectedRating = null;
+  pendingGPS = null; pendingPhotos = {solid:null, food:null}; selectedRating = null;
   const p = POINTS[n-1];
   const rec = round.points[n];
   $("point-title").innerHTML = "نقطة " + n + ": " + esc(p.ar) +
@@ -1429,7 +1562,7 @@ function openPoint(n){
   if (rec){
     ex.style.display = "block";
     ex.textContent = "مسجلة من قبل: " + RATINGS[rec.rating] + " · " + fmtCairo(rec.photoDateTime) +
-      " — إعادة الالتقاط هتحدّثها | Already recorded — capturing again will update it.";
+      " — صوّر الصورتين من جديد عشان تحدّثها | Already recorded — capture both photos again to update it.";
     selectedRating = rec.rating;
     $("f-notes").value = rec.notes || "";
   } else {
@@ -1437,11 +1570,10 @@ function openPoint(n){
     $("f-notes").value = "";
   }
   $("gps-error").classList.remove("show");
-  $("photo-preview").style.display = "none";
-  $("photo-preview").removeAttribute("src");
+  resetSlotTitles();
+  paintAllSlots();
+  if (rec && team && team.points[n]) paintSavedPhotos(team.points[n], {keepFoodSlot:true});
   $("capture-meta").innerHTML = "";
-  $("btn-open-camera").style.display = "none";
-  $("btn-retake").style.display = "none";
   resetCaptureBtn();
   (function(){
     const el = $("f-photo-date");
@@ -1462,7 +1594,7 @@ function openPoint(n){
 function resetCaptureBtn(){
   const b = $("btn-capture");
   b.disabled = false;
-  b.innerHTML = "📍📷 تفعيل الموقع والتقاط صورة | Enable Location &amp; Capture Photo";
+  b.innerHTML = pendingGPS ? "📍 الموقع اتحدد ✓ | Location set ✓" : "📍 تفعيل الموقع | Enable Location";
 }
 
 function paintRatings(){
@@ -1477,17 +1609,22 @@ document.querySelectorAll(".rating").forEach(function(b){
   });
 });
 
+function missingForSave(){
+  const miss = [];
+  if (!pendingPhotos.solid) miss.push(["صورة المخلفات الصلبة", "solid waste photo"]);
+  if (!pendingPhotos.food) miss.push(["صورة مخلفات الطعام", "food waste photo"]);
+  if (!pendingGPS) miss.push(["الموقع GPS", "GPS location"]);
+  if (!selectedRating) miss.push(["التقييم", "rating"]);
+  return miss;
+}
 function updateSaveBtn(){
   const btn = $("btn-save-point");
-  const ready = !!(pendingPhotoBlob && pendingGPS && selectedRating);
-  btn.disabled = !ready;
-  btn.textContent = ready
+  const miss = missingForSave();
+  btn.disabled = miss.length > 0;
+  btn.textContent = !miss.length
     ? "حفظ النقطة ✓ | Save Point ✓"
-    : !pendingPhotoBlob
-      ? "📷 الصورة إجبارية: صوّر أو حمّل صورة | Photo required: capture or upload"
-      : !selectedRating
-        ? "⭐ اختر التقييم عشان تحفظ | Choose a rating to save"
-        : "📍 مستني الموقع | Waiting for location";
+    : "ناقص: " + miss.map(function(m){ return m[0]; }).join(" + ") +
+      " | Missing: " + miss.map(function(m){ return m[1]; }).join(" + ");
 }
 
 function teamLockGuard(){
@@ -1506,9 +1643,8 @@ function teamLockGuard(){
   }
   return false;
 }
-$("btn-capture").addEventListener("click", function(){
-  if (teamLockGuard()) return;
-  const b = $("btn-capture");
+function ensureGPS(cb){
+  if (pendingGPS){ cb(); return; }
   const errBox = $("gps-error");
   errBox.classList.remove("show");
   if (!navigator.geolocation){
@@ -1516,20 +1652,16 @@ $("btn-capture").addEventListener("click", function(){
     errBox.classList.add("show");
     return;
   }
+  const b = $("btn-capture");
   b.disabled = true;
   b.innerHTML = '<span class="spin"></span> جاري تحديد الموقع… | Getting location…';
   navigator.geolocation.getCurrentPosition(
     function(pos){
-      pendingGPS = {
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        accuracy: Math.round(pos.coords.accuracy || 0)
-      };
+      pendingGPS = {lat: pos.coords.latitude, lng: pos.coords.longitude,
+                    accuracy: Math.round(pos.coords.accuracy || 0)};
       resetCaptureBtn();
-      $("btn-open-camera").style.display = "flex";
-      toast("تم تحديد الموقع ✓ افتح الكاميرا | Location set ✓ Open the camera");
-      $("camera-input").click();
-      updateSaveBtn();
+      paintCaptureMeta(); updateSaveBtn();
+      cb();
     },
     function(err){
       resetCaptureBtn();
@@ -1539,82 +1671,72 @@ $("btn-capture").addEventListener("click", function(){
     },
     {enableHighAccuracy:true, timeout:15000, maximumAge:0}
   );
-});
-
-$("btn-open-camera").addEventListener("click", function(){ $("camera-input").click(); });
-$("btn-upload-photo").addEventListener("click", function(){
+}
+$("btn-capture").addEventListener("click", function(){
   if (teamLockGuard()) return;
-  if (pendingGPS){ $("upload-input").click(); return; }
-  if (!navigator.geolocation){
-    const errBox = $("gps-error");
-    errBox.textContent = "الموقع غير متاح على الجهاز ده. فعّل الـ GPS وحاول تاني | Location is not available on this device. Enable GPS and try again.";
-    errBox.classList.add("show");
-    return;
-  }
-  toast("جاري تحديد الموقع… | Getting location…");
-  navigator.geolocation.getCurrentPosition(
-    function(pos){
-      pendingGPS = {lat: pos.coords.latitude, lng: pos.coords.longitude,
-                    accuracy: Math.round(pos.coords.accuracy || 0)};
-      $("upload-input").click();
-      updateSaveBtn();
-    },
-    function(){
-      const errBox = $("gps-error");
-      errBox.innerHTML = "⚠️ لازم تفعيل الموقع عشان تسجل النقطة. فعّل الـ GPS واسمح للمتصفح بالموقع، وبعدين اضغط الزرار تاني." +
-        "<br>Location is required to save this point. Turn on GPS, allow location for the browser, then tap the button again.";
-      errBox.classList.add("show");
-    },
-    {enableHighAccuracy:true, timeout:15000, maximumAge:0}
-  );
+  ensureGPS(function(){
+    toast("تم تحديد الموقع ✓ صوّر صورتين: مخلفات صلبة ومخلفات طعام | Location set ✓ Capture both photos: solid + food waste");
+  });
 });
+document.querySelectorAll(".slot-capture").forEach(function(b){
+  b.addEventListener("click", function(){
+    if (teamLockGuard()) return;
+    activeSlot = b.dataset.slot;
+    ensureGPS(function(){ $("camera-input").click(); });
+  });
+});
+document.querySelectorAll(".slot-upload").forEach(function(b){
+  b.addEventListener("click", function(){
+    if (teamLockGuard()) return;
+    activeSlot = b.dataset.slot;
+    ensureGPS(function(){ $("upload-input").click(); });
+  });
+});
+document.querySelectorAll(".slot-remove").forEach(function(b){
+  b.addEventListener("click", function(){
+    pendingPhotos[b.dataset.slot] = null;
+    paintSlot(b.dataset.slot);
+    if (team && team.points[currentPoint])
+      paintSavedPhotos(team.points[currentPoint], {keepFoodSlot:true});
+    paintCaptureMeta(); updateSaveBtn();
+  });
+});
+function handlePhotoFile(file, source){
+  const kind = activeSlot;
+  const time = new Date();   /* exact capture moment */
+  normalizePhotoFile(file).then(compressPhoto).then(function(blob){
+    pendingPhotos[kind] = {blob: blob, time: time, source: source};
+    paintSlot(kind);
+    paintCaptureMeta(); updateSaveBtn();
+    const other = kind === "solid" ? "food" : "solid";
+    toast(pendingPhotos[other]
+      ? "الصورتين جاهزين ✓ اختر التقييم واحفظ | Both photos ready ✓ Choose a rating and save"
+      : "اتصورت " + (kind === "solid" ? "المخلفات الصلبة" : "مخلفات الطعام") + " ✓ فاضل صورة " +
+        (other === "solid" ? "المخلفات الصلبة" : "مخلفات الطعام") +
+        " | " + (kind === "solid" ? "Solid" : "Food") + " photo done ✓ Now the " +
+        (other === "solid" ? "solid" : "food") + " waste photo");
+  }).catch(function(){
+    toast("حصلت مشكلة في الصورة، حاول تاني | Photo error, please try again");
+  });
+}
 $("upload-input").addEventListener("change", function(e){
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (!file) return;
-  pendingPhotoTime = new Date();
-  pendingPhotoSource = "upload";
-  normalizePhotoFile(file).then(compressPhoto).then(function(blob){
-    pendingPhotoBlob = blob;
-    const img = $("photo-preview");
-    img.src = URL.createObjectURL(blob); img.style.display = "block";
-    $("btn-retake").style.display = "flex";
-    paintCaptureMeta();
-    updateSaveBtn();
-    toast("اتحملت الصورة ✓ اختر التقييم واحفظ | Photo uploaded ✓ Choose a rating and save");
-  }).catch(function(){
-    toast("حصلت مشكلة في الصورة، حاول تاني | Photo error, please try again");
-  });
+  if (file) handlePhotoFile(file, "upload");
 });
-$("btn-retake").addEventListener("click", function(){
-  /* Retake re-runs the whole flow: fresh GPS fix, then camera, fresh timestamp. */
-  $("btn-capture").click();
-});
-
 $("camera-input").addEventListener("change", function(e){
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (!file) return;
-  pendingPhotoTime = new Date();   /* exact capture moment */
-  pendingPhotoSource = "camera";
-  normalizePhotoFile(file).then(compressPhoto).then(function(blob){
-    pendingPhotoBlob = blob;
-    const url = URL.createObjectURL(blob);
-    const img = $("photo-preview");
-    img.src = url; img.style.display = "block";
-    $("btn-retake").style.display = "flex";
-    paintCaptureMeta();
-    updateSaveBtn();
-  }).catch(function(){
-    toast("حصلت مشكلة في الصورة، حاول تاني | Photo error, please try again");
-  });
+  if (file) handlePhotoFile(file, "camera");
 });
 
 function paintCaptureMeta(){
-  if (!pendingGPS || !pendingPhotoTime) return;
+  if (!pendingGPS) return;
   const maps = mapsLink(pendingGPS.lat, pendingGPS.lng);
-  $("capture-meta").innerHTML =
-    "🕐 <b>الوقت | Time:</b> " + esc(fmtCairo(pendingPhotoTime.toISOString())) + "<br>" +
+  const times = PHOTO_KINDS.filter(function(k){ return pendingPhotos[k]; }).map(function(k){
+    return "🕐 <b>" + kindLabel(k) + ":</b> " + esc(fmtCairo(pendingPhotos[k].time.toISOString()));
+  });
+  $("capture-meta").innerHTML = (times.length ? times.join("<br>") + "<br>" : "") +
     "📍 <b>الموقع | GPS:</b> <span dir='ltr'>" + pendingGPS.lat.toFixed(6) + ", " + pendingGPS.lng.toFixed(6) + "</span>" +
     " (±" + pendingGPS.accuracy + "m) · <a href='" + maps + "' target='_blank' rel='noopener'>خرائط جوجل | Google Maps</a>";
 }
@@ -1687,12 +1809,12 @@ function compressPhoto(file){
 /* Drive photo folders: SEKEM Waste Photos / date / student / point.
    Set DRIVE_UPLOAD_URL to the Apps Script web-app URL (drive-upload.gs). */
 const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz5k8Y5nfybLMCSsQFpMk-N4GEEb9nAFWnhL5f8PU8D0UxbEXxD7rFjzRmnSQc1uhIW/exec";
-function uploadPhotoToDrive(rec, dataUrl){
+function uploadPhotoToDrive(rec, n, kind, dataUrl){
   if (!DRIVE_UPLOAD_URL || !dataUrl) return;
   const payload = {
     date: rec.roundDate || roundDayKey(),
     student: identity ? identity.name : "unknown",
-    fileName: "Point-" + currentPoint + "-" + (rec.rating || "") + ".jpg",
+    fileName: "Point-" + n + "-" + kind + "-" + (rec.rating || "") + ".jpg",
     photoBase64: dataUrl.split(",")[1] || ""
   };
   fetch(DRIVE_UPLOAD_URL, {method:"POST", mode:"no-cors",
@@ -1702,32 +1824,39 @@ function uploadPhotoToDrive(rec, dataUrl){
 /* ---------- save + Google Form submission ---------- */
 $("btn-save-point").addEventListener("click", function(){
   if (teamLockGuard()) return;
-  if (!(pendingPhotoBlob && pendingGPS && selectedRating)) return;
+  if (missingForSave().length) return;
   const n = currentPoint;
   const isUpdate = !!round.points[n];
+  const lastPhotoTime = new Date(Math.max(pendingPhotos.solid.time.getTime(), pendingPhotos.food.time.getTime()));
   const rec = {
     rating: selectedRating,
     notes: $("f-notes").value.trim(),
     isUpdate: isUpdate,
-    photoDateTime: pendingPhotoTime.toISOString(),
+    photoDateTime: lastPhotoTime.toISOString(),
     roundDate: ($("f-photo-date") && $("f-photo-date").value) || roundDayKey(),
     lat: pendingGPS.lat, lng: pendingGPS.lng, accuracy: pendingGPS.accuracy,
     mapsLink: mapsLink(pendingGPS.lat, pendingGPS.lng),
-    photoFileName: "SEKEM_P" + pad2(n) + "_" + round.roundId + ".jpg",
+    photoFileName: "SEKEM_P" + pad2(n) + "_solid_" + round.roundId + ".jpg",
+    photoFoodFileName: "SEKEM_P" + pad2(n) + "_food_" + round.roundId + ".jpg",
+    hasFoodPhoto: true,
     submitted: false
   };
   const btn = $("btn-save-point");
   btn.disabled = true;
   if (team){
-    blobToDataURL(pendingPhotoBlob).then(function(dataUrl){
-      return dataUrl.length > 500000 ? shrinkDataURL(dataUrl) : dataUrl;
-    }).then(function(dataUrl){
+    let solidUrl = null, foodUrl = null;
+    Promise.all([fitPhotoDataURL(pendingPhotos.solid.blob), fitPhotoDataURL(pendingPhotos.food.blob)])
+    .then(function(urls){
+      solidUrl = urls[0]; foodUrl = urls[1];
+      if (solidUrl.length + foodUrl.length > 880000)
+        throw new Error("photos-too-large");
       const doc = Object.assign({}, rec, {
         status:"done", ownerUid:myUid(), ownerName:identity.name,
-        ownerEmail:identity.email, studentId:identity.studentId, ownerAvatar:myAvatar, photo:dataUrl,
+        ownerEmail:identity.email, studentId:identity.studentId, ownerAvatar:myAvatar,
+        photo:solidUrl, photoFood:foodUrl,
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      delete doc.submitted; delete doc.isUpdate;
+      delete doc.submitted; delete doc.isUpdate; delete doc.hasFoodPhoto;
       const batch = fbDb.batch();
       batch.set(fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)), doc, {merge:true});
       batch.set(lockRef(n), {status:"done", rating:rec.rating, ownerUid:myUid(), ownerName:identity.name,
@@ -1744,18 +1873,22 @@ $("btn-save-point").addEventListener("click", function(){
         if (unlocked){ confetti(70); toast("🎉 فتحت أفاتار جديد: " + unlocked.e + " " + unlocked.ar + " | New avatar unlocked: " + unlocked.en); }
       }
       round.points[n] = Object.assign({}, rec, {ownerName:identity.name, ownerUid:myUid()});
-      uploadPhotoToDrive(rec, dataUrl);
+      uploadPhotoToDrive(rec, n, "solid", solidUrl);
+      uploadPhotoToDrive(rec, n, "food", foodUrl);
       toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓"); confetti(doneCount() >= 24 ? 90 : 30);
       renderDashboard(); show("screen-dashboard");
       submitPoint(n);
     }).catch(function(e){
       btn.disabled = false;
       console.error("save point failed", e);
-      toast("مشكلة في الحفظ للفريق (" + ((e && e.code) || "error") + ")، حاول تاني | Could not save to the team");
+      toast(e && e.message === "photos-too-large"
+        ? "الصور كبيرة قوي — صوّر من أقرب وحاول تاني | Photos too large — retake closer and try again"
+        : "مشكلة في الحفظ للفريق (" + ((e && e.code) || "error") + ")، حاول تاني | Could not save to the team");
     });
     return;
   }
-  idb.put(photoKey(n), pendingPhotoBlob).then(function(){
+  Promise.all([idb.put(photoKey(n, "solid"), pendingPhotos.solid.blob),
+               idb.put(photoKey(n, "food"), pendingPhotos.food.blob)]).then(function(){
     round.points[n] = rec;
     saveJSON(LS_ROUND, round);
     toast("اتحفظت النقطة " + n + " ✓ | Point " + n + " saved ✓");
@@ -1787,7 +1920,8 @@ function submitPoint(n){
   body.append(E.lng, String(rec.lng));
   body.append(E.accuracy, String(rec.accuracy));
   body.append(E.mapsLink, rec.mapsLink);
-  body.append(E.photoFileName, rec.photoFileName);
+  body.append(E.photoFileName, rec.photoFoodFileName
+    ? rec.photoFileName + "; " + rec.photoFoodFileName : rec.photoFileName);
   body.append(E.notes, notes);
   return fetch(FORM_CONFIG.actionUrl, {method:"POST", mode:"no-cors", credentials:"include", body:body})
     .then(function(){
@@ -1860,10 +1994,8 @@ function reportHeadHTML(){
     "</div>" + summaryHTML();
 }
 
-function photoDataURL(n){
-  if (window.__demo) return Promise.resolve($("map-img").src);
-  if (team && team.points[n] && team.points[n].photo) return Promise.resolve(team.points[n].photo);
-  return idb.get(photoKey(n)).then(function(blob){
+function idbPhotoURL(key){
+  return idb.get(key).then(function(blob){
     if (!blob) return null;
     return new Promise(function(res){
       const r = new FileReader();
@@ -1873,8 +2005,27 @@ function photoDataURL(n){
     });
   }).catch(function(){ return null; });
 }
+/* Labelled photo list for a point: solid + food for new points, the single
+   legacy photo for old one-photo points. */
+function pointPhotos(n){
+  if (window.__demo){
+    const src = $("map-img").src;
+    return Promise.resolve([{kind:"solid", src:src}, {kind:"food", src:src}]);
+  }
+  const tp = team && team.points[n];
+  if (tp && (tp.photo || tp.photoFood)) return Promise.resolve(photosOfDoc(tp));
+  return Promise.all([idbPhotoURL(photoKey(n, "solid")), idbPhotoURL(photoKey(n, "food")),
+                      idbPhotoURL("p" + n)]).then(function(r){ /* legacy one-photo key */
+    const solid = r[0], food = r[1], legacy = r[2];
+    if (solid && food) return [{kind:"solid", src:solid}, {kind:"food", src:food}];
+    if (solid) return [{kind:"legacy", src:solid}];
+    if (legacy) return [{kind:"legacy", src:legacy}];
+    if (food) return [{kind:"food", src:food}];
+    return [];
+  });
+}
 function allPhotoDataURLs(){
-  return Promise.all(POINTS.map(function(p){ return photoDataURL(p.n); }));
+  return Promise.all(POINTS.map(function(p){ return pointPhotos(p.n); }));
 }
 
 $("btn-preview").addEventListener("click", function(){
@@ -1884,14 +2035,14 @@ $("btn-preview").addEventListener("click", function(){
       return "<tr><td>" + p.n + "</td>" +
         "<td><b>" + esc(pointName(p)) + "</b>" +
         (rec.ownerName ? "<br>👤 " + esc(rec.ownerName) : "") + "</td>" +
-        "<td>" + (photos[i] ? "<img src='" + photos[i] + "'>" : "—") + "</td>" +
+        "<td>" + thumbsHTML(photos[i]) + "</td>" +
         "<td><span class='chip " + rec.rating + "'>" + ratingLabel(rec.rating) + "</span></td>" +
         "<td dir='ltr' style='text-align:right'>" + esc(fmtCairoShort(rec.photoDateTime)) + (rec.roundDate ? "<br>📅 " + esc(rec.roundDate) : "") + "</td>" +
         "<td><a href='" + rec.mapsLink + "' target='_blank' rel='noopener'>📍 Maps</a></td></tr>";
     }).join("");
     $("report-card").innerHTML = reportHeadHTML() +
       "<div style='overflow-x:auto'><table class='report'><thead><tr>" +
-      "<th>#</th><th>" + RL("النقطة | Point") + "</th><th>" + RL("صورة | Photo") + "</th><th>" + RL("التقييم | Rating") + "</th><th>" + RL("الوقت | Time") + "</th><th>" + RL("الموقع | GPS") + "</th>" +
+      "<th>#</th><th>" + RL("النقطة | Point") + "</th><th>" + RL("الصور | Photos") + "</th><th>" + RL("التقييم | Rating") + "</th><th>" + RL("الوقت | Time") + "</th><th>" + RL("الموقع | GPS") + "</th>" +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>";
     show("screen-report");
   });
@@ -1943,9 +2094,7 @@ function buildPdfPages(photos){
     page.className = "pdf-page";
     page.innerHTML = [donePts[i], donePts[i+1]].filter(Boolean).map(function(p){
       const rec = round.points[p.n];
-      const photo = photos[p.n-1];
-      return '<div class="pdf-photo">' +
-        (photo ? "<img src='" + photo + "'>" : "<div style='height:375px;background:#eee;border-radius:12px'></div>") +
+      return '<div class="pdf-photo">' + pdfPhotosHTML(photos[p.n-1]) +
         '<div class="cap">' + RL("نقطة | Point") + " " + p.n + ": " + esc(pointName(p)) + " — " + ratingLabel(rec.rating) +
         (rec.ownerName ? " · 👤 " + esc(rec.ownerName) : "") +
 "" +
@@ -2095,7 +2244,8 @@ if (new URLSearchParams(location.search).get("demo") === "1"){
     round.points[pt.n] = {rating:demoRatings[i], photoDateTime:t.toISOString(),
       lat:lat, lng:lng, accuracy:12,
       mapsLink:"https://www.google.com/maps?q=" + lat + "," + lng,
-      photoFileName:"SEKEM_P" + pad2(pt.n) + "_SAMPLE-DEMO.jpg",
+      photoFileName:"SEKEM_P" + pad2(pt.n) + "_solid_SAMPLE-DEMO.jpg",
+      photoFoodFileName:"SEKEM_P" + pad2(pt.n) + "_food_SAMPLE-DEMO.jpg", hasFoodPhoto:true,
       notes:"", submitted:true, isUpdate:false};
   });
   const banner = document.createElement("div");

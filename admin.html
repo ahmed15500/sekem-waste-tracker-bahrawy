@@ -64,6 +64,16 @@ img[data-full]{cursor:zoom-in}
 .pdf-page th,.pdf-page td{border:1px solid #cfd8c9;padding:5px 7px}
 .pdf-photo{margin-bottom:16px}
 .pdf-photo img{width:100%;height:375px;object-fit:cover;border-radius:12px;border:1px solid #cfd8c9}
+.thumb-pair{display:flex;gap:6px}
+.thumb-pair figure{margin:0;text-align:center}
+.thumb-pair figcaption{font-size:11px;font-weight:800;color:var(--green)}
+.pdf-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pdf-photos figure{margin:0}
+.pdf-photos img{width:100%;height:300px;object-fit:cover;border-radius:12px;border:1px solid #cfd8c9}
+.pdf-photos figcaption{font-weight:800;color:#1b5e20;padding-top:5px}
+.pdf-photos.single{grid-template-columns:1fr}
+.pdf-photos.single img{height:375px}
+#photo-modal-cap{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:#fff;color:#1b5e20;font-weight:900;padding:8px 18px;border-radius:99px}
 .pdf-photo .cap{font-weight:700;font-size:15px;line-height:1.7;padding-top:7px}
 .summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .summary-grid .cell{border-radius:12px;padding:10px;text-align:center;font-weight:800}
@@ -144,7 +154,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   <div class="card" id="bad-card" style="display:none;border-color:#ef9a9a">
     <h2 style="color:var(--bad)">🚨 نقاط سيئة تحتاج تدخل | Bad Points Needing Action</h2>
     <div class="scroll"><table>
-      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>ملاحظات | Notes</th><th>صورة | Photo</th><th>الموقع | GPS</th></tr></thead>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>ملاحظات | Notes</th><th>الصور | Photos</th><th>الموقع | GPS</th></tr></thead>
       <tbody id="bad-body"></tbody>
     </table></div>
     <div style="height:10px"></div>
@@ -182,7 +192,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   <div class="card">
     <h2>سجل النقاط | Points Log</h2>
     <div class="scroll"><table>
-      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>الحالة/التقييم | Status/Rating</th><th>صورة | Photo</th><th>الموقع | GPS</th><th>الجولة | Round</th></tr></thead>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>الطالب | Student</th><th>الحالة/التقييم | Status/Rating</th><th>الصور | Photos</th><th>الموقع | GPS</th><th>الجولة | Round</th></tr></thead>
       <tbody id="records-body"></tbody>
     </table></div>
   </div>
@@ -247,14 +257,14 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
       <div id="history-bar" style="background:linear-gradient(90deg,#43a047,#1b5e20);height:100%;width:0%"></div>
     </div>
     <div class="scroll"><table>
-      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>التقييم | Rating</th><th>الجولة | Round</th><th>صورة | Photo</th><th>الموقع | GPS</th></tr></thead>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>التقييم | Rating</th><th>الجولة | Round</th><th>الصور | Photos</th><th>الموقع | GPS</th></tr></thead>
       <tbody id="history-body"></tbody>
     </table></div>
     <div style="height:12px"></div>
     <button class="btn btn-primary" id="history-close" style="width:100%">إغلاق | Close</button>
   </div>
 </div>
-<div id="photo-modal"><button id="photo-modal-close" aria-label="Close">✕</button><img id="photo-modal-img" alt=""></div>
+<div id="photo-modal"><button id="photo-modal-close" aria-label="Close">✕</button><img id="photo-modal-img" alt=""><div id="photo-modal-cap"></div></div>
 <div id="pdfRoot" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
@@ -289,6 +299,38 @@ function curLang(){ return localStorage.getItem("sekem-lang") || "ar"; }
 function fmt(iso){ if(!iso) return "—"; const loc = curLang()==="en" ? "en-GB" : "ar-EG";
   return new Intl.DateTimeFormat(loc,{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(iso)); }
 function pName(p){ return curLang()==="en" ? p.en : p.ar; }
+function kindLabel(kind){
+  return kind === "food" ? "مخلفات طعام | Food waste"
+       : kind === "legacy" ? "صورة النقطة | Point photo"
+       : "مخلفات صلبة | Solid waste";
+}
+function kindShort(kind){
+  return kind === "food" ? "طعام | Food" : kind === "legacy" ? "صورة | Photo" : "صلبة | Solid";
+}
+/* New points: photo=solid + photoFood=food. Old one-photo points keep
+   showing their single photo as a legacy photo everywhere. */
+function photosOfDoc(d){
+  const out = [];
+  if (!d) return out;
+  if (d.photo) out.push({kind: d.photoFood ? "solid" : "legacy", src: d.photo});
+  if (d.photoFood) out.push({kind: "food", src: d.photoFood});
+  return out;
+}
+function thumbsHTML(d){
+  const list = photosOfDoc(d);
+  if (!list.length) return "—";
+  return '<div class="thumb-pair">' + list.map(function(ph){
+    return '<figure><img src="' + ph.src + '" data-full="1" data-label="' + kindLabel(ph.kind) +
+      '"><figcaption>' + kindShort(ph.kind) + "</figcaption></figure>";
+  }).join("") + "</div>";
+}
+function pdfPhotosHTML(d){
+  const list = photosOfDoc(d);
+  if (!list.length) return "";
+  return '<div class="pdf-photos' + (list.length === 1 ? " single" : "") + '">' + list.map(function(ph){
+    return "<figure><img src='" + ph.src + "'><figcaption>" + RL(kindLabel(ph.kind)) + "</figcaption></figure>";
+  }).join("") + "</div>";
+}
 function cairoDay(d){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(d); }
 
 const pointSel = $("f-point");
@@ -499,7 +541,7 @@ function render(){
       "<td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+esc(d.ownerName||"")+"<br><span dir='ltr' class='muted'>"+esc(d.ownerEmail||"")+"</span></td>"+
       "<td>"+status+(d.notes?"<br>📝 "+esc(d.notes):"")+"</td>"+
-      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+thumbsHTML(d)+"</td>"+
       "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td>"+
       "<td dir='ltr'>"+esc(r.code)+"</td></tr>";
   }).join("") || '<tr><td colspan="7" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
@@ -547,7 +589,7 @@ function render(){
     const p = POINTS[r.n-1], d = r.data;
     return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+esc(d.ownerName||"")+"</td><td>"+esc(d.notes||"—")+"</td>"+
-      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+thumbsHTML(d)+"</td>"+
       "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
   }).join("");
   document.querySelectorAll("#bad-body img[data-full]").forEach(function(img){
@@ -576,6 +618,7 @@ document.addEventListener("click", function(e){
   const img = e.target.closest ? e.target.closest("img[data-full]") : null;
   if (!img) return;
   $("photo-modal-img").src = img.src;
+  $("photo-modal-cap").textContent = img.dataset.label || "";
   $("photo-modal").style.display = "flex";
 });
 document.addEventListener("keydown", function(e){
@@ -648,6 +691,7 @@ $("btn-cons-preview").addEventListener("click", function(){
         const p = POINTS[r.n-1];
         return "<div>" + r.n + " – " + esc(REPORT_LANG==="ar" ? p.ar : p.en) + " · " +
           ratingLabel(r.data.rating) + " · " + esc(r.data.ownerName||"") +
+          (r.data.photoFood ? " · 📷📷" : " · 📷") +
           " · <span dir='ltr'>" + esc(r.code) + "</span></div>";
       }).join("");
   }).join("");
@@ -699,7 +743,7 @@ $("btn-cons-pdf").addEventListener("click", function(){
       const page = document.createElement("div"); page.className = "pdf-page";
       page.innerHTML = rows.slice(i,i+2).map(function(r){
         const p = POINTS[r.n-1];
-        return '<div class="pdf-photo">' + (r.data.photo ? '<img src="'+r.data.photo+'">' : "") +
+        return '<div class="pdf-photo">' + pdfPhotosHTML(r.data) +
           '<div class="cap">📅 ' + esc(day) + " · " + r.n + " – " +
           esc(REPORT_LANG==="ar" ? p.ar : p.en) + " — " + ratingLabel(r.data.rating) +
           (r.data.notes ? "<br>📝 " + esc(r.data.notes) : "") + "</div></div>";
@@ -748,7 +792,7 @@ $("btn-point-pdf").addEventListener("click", function(){
   for (let i=0;i<rep.list.length;i+=2){
     const page = document.createElement("div"); page.className="pdf-page";
     page.innerHTML = rep.list.slice(i,i+2).map(function(r){
-      return '<div class="pdf-photo">'+(r.data.photo?'<img src="'+r.data.photo+'">':"")+
+      return '<div class="pdf-photo">'+pdfPhotosHTML(r.data)+
         '<div class="cap">'+fmt(r.dateISO)+" — "+ratingLabel(r.data.rating)+
         (r.data.notes?"<br>📝 "+esc(r.data.notes):"")+"</div></div>";
     }).join("");
@@ -790,34 +834,49 @@ $("btn-bad-wa").addEventListener("click", function(){
 /* backfill: send all existing photos to Drive folders */
 const DRIVE_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbz5k8Y5nfybLMCSsQFpMk-N4GEEb9nAFWnhL5f8PU8D0UxbEXxD7rFjzRmnSQc1uhIW/exec";
 $("btn-backfill").addEventListener("click", function(){
-  const list = records.filter(function(r){ return r.data && r.data.photo && r.data.status === "done"; });
-  if (!list.length){ toast("مفيش صور قديمة | No old photos"); return; }
-  if (!confirm("هيترفع " + list.length + " صورة قديمة لفولدر Drive مرتبة بالتاريخ والطالب. أكمل؟")) return;
+  const jobs = [];
+  records.filter(function(r){ return r.data && r.data.status === "done" && (r.data.photo || r.data.photoFood); })
+    .forEach(function(r){
+      const d = r.data;
+      const date = d.roundDate || (roundsMeta[r.code] && roundsMeta[r.code].roundDate) ||
+        (r.dateISO ? r.dateISO.slice(0,10) : "undated");
+      if (d.photoFood){
+        if (d.photo) jobs.push({date:date, student:d.ownerName || "unknown",
+          fileName:"Point-" + r.n + "-solid-" + (d.rating || "") + ".jpg",
+          photoBase64:(d.photo.split(",")[1] || "")});
+        jobs.push({date:date, student:d.ownerName || "unknown",
+          fileName:"Point-" + r.n + "-food-" + (d.rating || "") + ".jpg",
+          photoBase64:(d.photoFood.split(",")[1] || "")});
+      } else if (d.photo){
+        /* old one-photo point: keep its legacy file name */
+        jobs.push({date:date, student:d.ownerName || "unknown",
+          fileName:"Point-" + r.n + "-" + (d.rating || "") + ".jpg",
+          photoBase64:(d.photo.split(",")[1] || "")});
+      }
+    });
+  if (!jobs.length){ toast("مفيش صور قديمة | No old photos"); return; }
+  if (!confirm("هيترفع " + jobs.length + " صورة لفولدر Drive مرتبة بالتاريخ والطالب (صلبة وطعام للنقاط الجديدة). أكمل؟")) return;
   let i = 0, ok = 0;
-  toast("جاري الرفع… 0/" + list.length);
+  toast("جاري الرفع… 0/" + jobs.length);
   function next(){
-    if (i >= list.length){ toast("خلص الرفع ✓ " + ok + "/" + list.length + " صورة في الفولدر"); return; }
-    const r = list[i++], d = r.data;
-    const date = d.roundDate || (roundsMeta[r.code] && roundsMeta[r.code].roundDate) ||
-      (r.dateISO ? r.dateISO.slice(0,10) : "undated");
+    if (i >= jobs.length){ toast("خلص الرفع ✓ " + ok + "/" + jobs.length + " صورة في الفولدر"); return; }
+    const job = jobs[i++];
     fetch(DRIVE_UPLOAD_URL, {method:"POST", mode:"no-cors",
-      headers:{"Content-Type":"text/plain"},
-      body: JSON.stringify({date:date, student:d.ownerName || "unknown",
-        fileName:"Point-" + r.n + "-" + (d.rating || "") + ".jpg",
-        photoBase64:(d.photo.split(",")[1] || "")})})
-      .then(function(){ ok++; toast("جاري الرفع… " + i + "/" + list.length); next(); })
-      .catch(function(){ toast("جاري الرفع… " + i + "/" + list.length); next(); });
+      headers:{"Content-Type":"text/plain"}, body:JSON.stringify(job)})
+      .then(function(){ ok++; toast("جاري الرفع… " + i + "/" + jobs.length); next(); })
+      .catch(function(){ toast("جاري الرفع… " + i + "/" + jobs.length); next(); });
   }
   next();
 });
 $("btn-excel").addEventListener("click", function(){
   const list = filtered().slice().sort(function(a,b){ return (a.dateISO||"").localeCompare(b.dateISO||""); });
   if (!list.length){ toast("مفيش بيانات في الفترة | No data"); return; }
-  const head = ["Date & Time","Point No","Point (AR)","Point (EN)","Student","Email","Status","Rating","Notes","GPS Lat","GPS Lng","Maps Link","Round"];
+  const head = ["Date & Time","Point No","Point (AR)","Point (EN)","Student","Email","Status","Rating","Notes","GPS Lat","GPS Lng","Maps Link","Round","Solid Photo File","Food Photo File"];
   const rows = list.map(function(r){
     const p = POINTS[r.n-1], d = r.data;
     return [fmt(r.dateISO), r.n, p.ar, p.en, d.ownerName||"", d.ownerEmail||"", d.status||"",
-      d.rating ? RATINGS[d.rating] : "", d.notes||"", d.lat||"", d.lng||"", d.mapsLink||"", r.code];
+      d.rating ? RATINGS[d.rating] : "", d.notes||"", d.lat||"", d.lng||"", d.mapsLink||"", r.code,
+      d.photoFileName||"", d.photoFoodFileName||""];
   });
   const csv = "\uFEFF" + [head].concat(rows).map(function(row){
     return row.map(function(c){ return '"' + String(c).replace(/"/g,'""') + '"'; }).join(",");
@@ -872,7 +931,7 @@ function showHistory(email){
     return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+(d.status==="done" ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>' : '<span class="chip claimed">محجوزة | Claimed</span>')+"</td>"+
       "<td dir='ltr'>"+esc(r.code)+"</td>"+
-      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+thumbsHTML(d)+"</td>"+
       "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
   }).join("") || '<tr><td colspan="6" class="muted">لا يوجد تاريخ بعد | No history yet</td></tr>';
   document.querySelectorAll("#history-body img[data-full]").forEach(function(img){
