@@ -108,6 +108,20 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   <div class="card">
     <h2>ملخص الفترة | Period Summary</h2>
     <div class="summary" id="summary"></div>
+    <div id="admin-charts" style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;margin-top:16px">
+      <div style="text-align:center">
+        <div id="rating-donut" style="width:150px;height:150px;border-radius:50%;margin:0 auto;background:#e3ead9;position:relative">
+          <div style="position:absolute;inset:24px;background:#fff;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <b id="donut-total" style="font-size:28px;color:#1b5e20">0</b><span class="muted" style="font-size:12px">نقطة منجزة</span>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:8px">توزيع التقييمات | Ratings</div>
+      </div>
+      <div>
+        <div id="week-bars" style="display:flex;align-items:end;gap:8px;height:130px"></div>
+        <div class="muted" style="margin-top:8px">إنجاز آخر 7 أيام | Last 7 days</div>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="bad-card" style="display:none;border-color:#ef9a9a">
@@ -384,6 +398,33 @@ function render(){
       $("photo-modal").style.display = "flex";
     });
   });
+
+  const rc = {excellent:0,good:0,acceptable:0,bad:0};
+  done.forEach(function(r){ if (rc[r.data.rating]!=null) rc[r.data.rating]++; });
+  const tot = Math.max(1, done.length);
+  let acc = 0; const stops = [];
+  [["excellent","#2e7d32"],["good","#7cb342"],["acceptable","#ef9a00"],["bad","#c62828"]].forEach(function(pair){
+    const from = acc / tot * 360; acc += rc[pair[0]];
+    stops.push(pair[1] + " " + from + "deg " + (acc / tot * 360) + "deg");
+  });
+  $("rating-donut").style.background = done.length ? "conic-gradient(" + stops.join(",") + ")" : "#e3ead9";
+  $("donut-total").textContent = done.length;
+  const days = [];
+  for (let i = 6; i >= 0; i--){
+    const d = new Date(Date.now() - i * 86400000);
+    days.push({key: cairoDay(d), label: new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",weekday:"short"}).format(d), count:0});
+  }
+  records.forEach(function(r){
+    if (r.data.status !== "done" || !r.dateISO) return;
+    const day = days.filter(function(x){ return x.key === cairoDay(new Date(r.dateISO)); })[0];
+    if (day) day.count++;
+  });
+  const maxDay = Math.max(1, Math.max.apply(null, days.map(function(d){ return d.count; })));
+  $("week-bars").innerHTML = days.map(function(d){
+    return '<div style="flex:1;text-align:center"><b style="color:#1b5e20">'+d.count+'</b>'+
+      '<div style="height:'+Math.round(d.count/maxDay*92)+'px;background:linear-gradient(180deg,#81c784,#2e7d32);border-radius:8px 8px 0 0;margin-top:4px"></div>'+
+      '<div class="muted" style="font-size:12px;margin-top:5px">'+d.label+'</div></div>';
+  }).join("");
 
   const bad = done.filter(function(r){ return r.data.rating === "bad"; });
   $("bad-card").style.display = bad.length ? "block" : "none";
