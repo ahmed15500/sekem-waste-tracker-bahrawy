@@ -582,7 +582,7 @@ function lockRef(n){ return fbDb.collection("dayLocks").doc(dayKey() + "_" + n);
 function dayLockOther(n){
   if (!team || !team.dayLocks) return null;
   const lk = team.dayLocks[n];
-  if (!lk || lk.roundCode === team.code || lk.ownerUid === myUid()) return null;
+  if (!lk || lk.roundCode === team.code) return null;
   if (lk.status === "done") return lk;
   if (lk.status === "claimed" && !(lk.claimExpiresAt && lk.claimExpiresAt.toMillis() < Date.now())) return lk;
   return null;
