@@ -158,6 +158,34 @@ header.hero>*{position:relative;z-index:1}
 .wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .confetti{position:fixed;top:-14px;width:10px;height:16px;z-index:90;pointer-events:none;border-radius:3px;animation:fall 2.4s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.15}}
+
+/* ===== responsive: phone / tablet / laptop ===== */
+header.hero{background-size:150%;background-position:center 38%}
+@media(max-width:599px){
+  header.hero{min-height:190px;background-size:230%}
+  .hero h1{font-size:25px}
+  .progress-wrap{gap:12px}
+  .ring{width:112px;height:112px;flex-basis:112px}
+  .ring svg{width:112px;height:112px}
+}
+@media(min-width:600px) and (max-width:899px){
+  .wrap{max-width:760px}
+  .points{grid-template-columns:repeat(3,1fr)}
+  header.hero{min-height:240px}
+}
+@media(min-width:900px){
+  .wrap{max-width:1120px;padding-inline:24px}
+  header.hero{min-height:300px;padding:34px 48px 30px}
+  .hero h1{font-size:40px}
+  .hero p{font-size:17px}
+  .points{grid-template-columns:repeat(4,1fr);gap:14px}
+  #screen-identity .card{max-width:580px;margin-inline:auto}
+  #screen-point .card{max-width:760px;margin-inline:auto}
+  #screen-report .card{max-width:900px;margin-inline:auto}
+  .bottom-nav{width:min(720px,94vw);bottom:16px;border:1px solid var(--line);border-radius:22px;box-shadow:0 14px 34px rgba(27,94,32,.20);padding:10px 14px}
+  .export-actions{grid-template-columns:repeat(3,1fr)}
+  .ratings{grid-template-columns:repeat(4,1fr)}
+}
 </style>
 </head>
 <body>
