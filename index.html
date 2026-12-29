@@ -248,19 +248,28 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         </label>
       </div>
       <div style="height:16px"></div>
-      <button class="btn btn-primary" id="btn-start">بدء جولة فردية (فريق من طالب واحد) | Start Solo Round</button>
-      <div style="height:18px"></div>
-      <div style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
-        <b>👥 جولة فريق | Team Round</b><br>
-        الفريق بيتكون كل يوم من جديد: القائد ينشئ الجولة ويشارك الكود، وكل طالب يحجز النقاط اللي هيروحها. كل طالب يعدل شغله بس.<br>
-        <span dir="ltr">The leader creates the round and shares the code; each student claims points and can only edit their own work.</span>
-        <div style="height:10px"></div>
-        <button class="btn" id="btn-create-team" style="width:100%;background:#2e7d32;color:#fff">إنشاء جولة فريق | Create Team Round</button>
-        <div style="height:10px"></div>
-        <label for="f-team-code">كود الفريق | Team Code</label>
-        <input type="text" id="f-team-code" dir="ltr" style="text-align:center;text-transform:uppercase;letter-spacing:3px;font-weight:800" placeholder="ABC123" maxlength="6">
-        <div style="height:10px"></div>
-        <button class="btn" id="btn-join-team" style="width:100%;background:#fff;border:2px solid #2e7d32;color:#2e7d32">انضمام للفريق | Join Team</button>
+      <h3 style="margin:4px 0 10px;color:#1b5e20">اختار نوع الجولة — واحد من الاتنين | Choose your round type — one of the two</h3>
+      <div style="display:grid;gap:12px">
+        <div style="background:#fff;border:2.5px solid #2e7d32;border-radius:18px;padding:16px;line-height:1.8">
+          <b style="font-size:19px">🧍 الخيار الأول: جولة فردية | Option 1: Solo Round</b><br>
+          هتنزل <b>لوحدك</b> وتغطي النقاط بنفسك، من غير فريق ومن غير كود. مناسبة لو مفيش فريق معاك النهارده.<br>
+          <span dir="ltr">You go <b>alone</b> and cover points yourself — no team, no code.</span>
+          <div style="height:10px"></div>
+          <button class="btn btn-primary" id="btn-start">ابدأ لوحدي | Start Solo</button>
+        </div>
+        <div style="text-align:center;font-weight:900;color:#6b7a6f">— أو | OR —</div>
+        <div style="background:#eef6ee;border:2.5px solid #81c784;border-radius:18px;padding:16px;line-height:1.8">
+          <b style="font-size:19px">👥 الخيار التاني: جولة فريق | Option 2: Team Round</b><br>
+          هتشتغلوا <b>مع بعض</b> وتقسموا النقاط: القائد ينشئ الجولة ويبعت الكود، وكل طالب ينضم بالكود ويحجز نقاطه ويعدل شغله بس.<br>
+          <span dir="ltr">You work <b>together</b> and split the points: the leader creates the round and shares the code; each student joins, claims points, and edits only their own work.</span>
+          <div style="height:10px"></div>
+          <button class="btn" id="btn-create-team" style="width:100%;background:#2e7d32;color:#fff">أنا القائد: إنشاء فريق | I'm the leader: Create Team</button>
+          <div style="height:12px"></div>
+          <label for="f-team-code">معايا كود من القائد: اكتبه هنا | I have a code from the leader:</label>
+          <input type="text" id="f-team-code" dir="ltr" style="text-align:center;text-transform:uppercase;letter-spacing:3px;font-weight:800" placeholder="ABC123" maxlength="6">
+          <div style="height:10px"></div>
+          <button class="btn" id="btn-join-team" style="width:100%;background:#fff;border:2px solid #2e7d32;color:#2e7d32">انضمام بالكود | Join with Code</button>
+        </div>
       </div>
     </div>
   </section>
@@ -299,6 +308,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
     <div style="height:14px"></div>
     <div class="card">
       <h2>تقرير الجولة | Export Report</h2>
+      <button class="btn btn-outline" id="btn-finish-mine" style="margin-bottom:12px">✅ خلصت اللي عليا — حفظ شغلي | I finished my part — save my work</button>
       <p class="remaining" id="export-remaining"></p>
       <label style="margin-top:0">لغة التقرير | Report Language</label>
       <div class="report-lang">
@@ -731,7 +741,7 @@ function enterTeam(code, me, roundData){
         };
       }
     });
-    renderDashboard();
+    renderDashboard(); maybeAutoClose();
     if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
   }));
   team.unsubs.push(fbDb.collection("dayLocks").where("date","==",dayKey()).onSnapshot(function(snap){
@@ -1017,6 +1027,34 @@ $("nav-report").addEventListener("click", function(){
   setTimeout(function(){ $("btn-preview").scrollIntoView({behavior:"smooth", block:"center"}); }, 60);
 });
 
+
+/* ===== member finish + auto-close ===== */
+$("btn-finish-mine").addEventListener("click", function(){
+  if (!team){ toast("ابدأ جولة الأول | Start a round first"); return; }
+  const mine = Object.values(team.points).filter(function(tp){
+    return tp.ownerUid === myUid() && tp.status === "done";
+  }).length;
+  fbDb.collection("rounds").doc(team.code).collection("members").doc(myUid())
+    .set({finishedAt: firebase.firestore.FieldValue.serverTimestamp(), finishedPoints: mine}, {merge:true})
+    .then(function(){
+      toast("✅ اتحفظ شغلك (" + mine + " نقطة) — مستني باقي الفريق | Your work is saved (" + mine + " points) — waiting for the team");
+      confetti(24);
+    })
+    .catch(function(){ toast("مشكلة في الحفظ، حاول تاني | Could not save, try again"); });
+});
+function maybeAutoClose(){
+  if (!team || team.closed) return;
+  const done = Object.values(team.points).filter(function(tp){ return tp.status === "done"; }).length;
+  if (done < 24) return;
+  team.closed = true;
+  fbDb.collection("rounds").doc(team.code)
+    .set({closedAt: firebase.firestore.FieldValue.serverTimestamp(), closedPoints: 24}, {merge:true})
+    .then(function(){
+      toast("🎉 كل النقاط خلصت — الجولة اتحفظت واتقفلت | All points done — round saved and closed");
+      confetti(90);
+    }).catch(function(){ team.closed = false; });
+}
+
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
 
@@ -1031,7 +1069,7 @@ function renderDashboard(){
   if (pct) pct.textContent = Math.round(done/24*100) + "% من الجولة | of round";
   const tav = $("team-avatars");
   if (tav) tav.innerHTML = team
-    ? Object.values(team.members).slice(0,6).map(function(m){ return "<span>" + esc(m.avatar||"🌴") + "</span>"; }).join("")
+    ? Object.values(team.members).slice(0,6).map(function(m){ return "<span title=\"" + esc(m.name||"") + (m.finishedAt ? " ✓" : "") + "\">" + esc(m.avatar||"🌴") + (m.finishedAt ? "✓" : "") + "</span>"; }).join("")
     : "<span>" + esc(myAvatar) + "</span>";
   $("who-line").textContent = myAvatar + " " + identity.name + " · " + myTotalDone + " نقطة | pts";
   $("round-line").textContent = "رقم الجولة | Round: " + round.roundId;

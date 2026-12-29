@@ -150,6 +150,14 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   </div>
 
   <div class="card">
+    <h2>👥 الفرق اللي نزلت وتكوينها | Teams &amp; Members</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>كود الفريق | Code</th><th>التاريخ | Date</th><th>القائد | Leader</th><th>الأعضاء وكل واحد خلص كام | Members &amp; points done</th><th>إجمالي النقاط | Total</th><th>الحالة | Status</th></tr></thead>
+      <tbody id="teams-body"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
     <h2>مين نزل وأنجز إيه | Who went out &amp; what they did</h2>
     <div class="scroll"><table>
       <thead><tr><th>الطالب | Student</th><th>جولات | Rounds</th><th>نقاط تمت | Done</th><th>محجوزة | Claimed</th><th>التقييمات | Ratings</th><th>آخر نشاط | Last activity</th></tr></thead>
@@ -397,6 +405,27 @@ function render(){
       "<td>ممتاز "+st.ratings.excellent+" · جيد "+st.ratings.good+" · مقبول "+st.ratings.acceptable+" · سيء "+st.ratings.bad+"</td>"+
       "<td>"+fmt(st.last)+"</td></tr>";
   }).join("");
+
+  /* teams composition */
+  const teamRows = Object.keys(roundsMeta).map(function(code){
+    const meta = roundsMeta[code];
+    const members = meta.members || {};
+    const recs = records.filter(function(r){ return r.code === code; });
+    const doneRecs = recs.filter(function(r){ return r.data.status === "done"; });
+    const memberLines = Object.keys(members).map(function(uid){
+      const m = members[uid];
+      const mine = doneRecs.filter(function(r){ return r.data.ownerUid === uid || r.data.ownerEmail === m.email; }).length;
+      return esc(m.avatar||"🌴") + " " + esc(m.name||m.email||uid) + ": <b>" + mine + "</b>" +
+        (m.finishedAt ? " ✅" : "");
+    }).join("<br>") || '<span class="muted">—</span>';
+    const date = meta.createdAt && meta.createdAt.toDate ? fmt(meta.createdAt.toDate().toISOString()) : "—";
+    const status = meta.closedAt ? "🔒 اتقفلت 24/24 | Closed" : "🟢 مفتوحة | Open";
+    return {date: date, html: "<tr><td dir='ltr'><b>" + esc(code) + "</b></td><td>" + date + "</td><td>" +
+      esc(meta.leaderName||"") + "</td><td>" + memberLines + "</td><td><b>" + doneRecs.length + "/24</b></td><td>" + status + "</td></tr>"};
+  });
+  $("teams-body").innerHTML = teamRows.map(function(t){ return t.html; }).join("") ||
+    '<tr><td colspan="6" class="muted">لا توجد فرق | No teams</td></tr>';
+
   $("students-body").innerHTML = sRows || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
 
   $("records-body").innerHTML = list.map(function(r){
