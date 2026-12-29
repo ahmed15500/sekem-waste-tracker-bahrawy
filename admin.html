@@ -388,7 +388,7 @@ function render(){
   const medals = ["🥇","🥈","🥉"];
   $("leaderboard-body").innerHTML = board.map(function(st, i){
     const pct = st.done ? Math.round((st.ratings.excellent + st.ratings.good) / st.done * 100) : 0;
-    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><b>"+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><b>"+esc(st.avatar||"🌴")+" "+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
       "<td><b>"+st.done+"</b></td><td>"+Object.keys(st.rounds).length+"</td><td>"+pct+"%</td><td>"+st.ratings.bad+"</td></tr>";
   }).join("") || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
 
