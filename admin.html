@@ -17,7 +17,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:'Cairo',sans-serif;background:var(--cream);color:var(--ink)}
 .wrap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
-header{background:linear-gradient(135deg,var(--green),var(--leaf));color:#fff;border-radius:20px;padding:22px;text-align:center;margin-bottom:16px}
+header{position:relative;background:linear-gradient(135deg,var(--green),var(--leaf));color:#fff;border-radius:20px;padding:22px;text-align:center;margin-bottom:16px}
 header h1{margin:0;font-size:26px}
 header p{margin:4px 0 0;opacity:.92;font-weight:700}
 .card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 4px 16px rgba(27,94,32,.06)}
@@ -84,6 +84,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
 <body>
 <div class="wrap">
 <header>
+  <button id="lang-toggle" style="position:absolute;top:14px;inset-inline-end:14px;z-index:5;background:rgba(255,255,255,.94);border:none;border-radius:99px;padding:8px 16px;font-family:inherit;font-weight:900;color:#1b5e20;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)">🌐 English</button>
   <h1>🛡️ لوحة إدارة متتبع مخلفات سيكم</h1>
   <p>SEKEM Waste Tracker Admin · إعداد: أحمد بحراوي | Prepared by Ahmed Bahrawy</p>
 </header>
@@ -663,6 +664,45 @@ $("btn-add-admin").addEventListener("click", function(){
     $("f-admin-email").value=""; $("f-admin-name").value="";
     toast("اتضاف الميني أدمن ✓ | Mini-admin added ✓"); loadAdmins();
   }).catch(function(){ toast("مشكلة في الإضافة | Could not add"); });
+});
+
+/* ===== language toggle AR/EN ===== */
+let LANG = localStorage.getItem("sekem-lang") || "ar";
+const _origText = new WeakMap();
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(function(node){
+    if (!_origText.has(node)) _origText.set(node, node.nodeValue);
+    const orig = _origText.get(node);
+    if (orig.indexOf(" | ") === -1) return;
+    const parts = orig.split(" | ");
+    node.nodeValue = LANG === "ar" ? parts[0] : parts.slice(1).join(" | ");
+  });
+  document.querySelectorAll(".point .en, .point-title .en").forEach(function(el){
+    el.style.display = LANG === "ar" ? "none" : "block";
+  });
+  document.querySelectorAll(".point .ar").forEach(function(el){
+    el.style.display = LANG === "ar" ? "" : "none";
+  });
+  const btn = document.getElementById("lang-toggle");
+  if (btn) btn.textContent = LANG === "ar" ? "🌐 English" : "🌐 العربية";
+  localStorage.setItem("sekem-lang", LANG);
+}
+let _langTimer = null;
+new MutationObserver(function(){
+  clearTimeout(_langTimer);
+  _langTimer = setTimeout(applyLang, 60);
+}).observe(document.body, {childList:true, subtree:true});
+document.addEventListener("DOMContentLoaded", applyLang);
+applyLang();
+
+document.getElementById("lang-toggle").addEventListener("click", function(){
+  LANG = LANG === "ar" ? "en" : "ar";
+  applyLang();
 });
 </script>
 </body>
