@@ -248,6 +248,11 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         </label>
       </div>
       <div style="height:16px"></div>
+      <div style="background:#fff8e1;border:1.5px solid #ffe082;border-radius:14px;padding:12px 14px;margin-bottom:12px;line-height:1.8">
+        <label for="f-round-date" style="font-weight:900">📅 تاريخ النزول | Round date</label>
+        <input type="date" id="f-round-date" style="width:100%;padding:10px;border:1.5px solid #cfd8c9;border-radius:10px;font-size:16px">
+        <div style="font-size:13px;color:#6b7a6f">اختار اليوم اللي نزلت أو هتنزل فيه فعلًا — الحجز بيتحسب على التاريخ ده، ووقت رفع الصور بيتسجل لوحده | Pick the day you actually go out — claims count on this date; upload time is recorded separately.</div>
+      </div>
       <h3 style="margin:4px 0 10px;color:#1b5e20">اختار نوع الجولة — واحد من الاتنين | Choose your round type — one of the two</h3>
       <div style="display:grid;gap:12px">
         <div style="background:#fff;border:2.5px solid #2e7d32;border-radius:18px;padding:16px;line-height:1.8">
@@ -688,7 +693,23 @@ function claimExpired(tp){
   return exp ? exp.getTime() < Date.now() : false;
 }
 function dayKey(){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(new Date()); }
-function lockRef(n){ return fbDb.collection("dayLocks").doc(dayKey() + "_" + n); }
+function chosenRoundDate(){
+  const v = ($("f-round-date") && $("f-round-date").value) || dayKey();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : dayKey();
+}
+function roundDayKey(){ return (team && team.roundDate) || dayKey(); }
+(function(){
+  const el = $("f-round-date");
+  if (!el) return;
+  const today = dayKey();
+  el.value = today;
+  const d = new Date(today + "T12:00:00");
+  const min = new Date(d); min.setDate(min.getDate() - 7);
+  const max = new Date(d); max.setDate(max.getDate() + 7);
+  const iso = function(x){ return x.toISOString().slice(0,10); };
+  el.min = iso(min); el.max = iso(max);
+})();
+function lockRef(n){ return fbDb.collection("dayLocks").doc(roundDayKey() + "_" + n); }
 function dayLockOther(n){
   if (!team || !team.dayLocks) return null;
   const lk = team.dayLocks[n];
@@ -716,7 +737,7 @@ function makeTeamCode(){
   return c;
 }
 function enterTeam(code, me, roundData){
-  team = {code:code, leaderUid:roundData.leaderUid, leaderName:roundData.leaderName,
+  team = {code:code, leaderUid:roundData.leaderUid, leaderName:roundData.leaderName, roundDate: roundData.roundDate || dayKey(),
           isLeader: roundData.leaderUid === me.uid, members:{}, points:{}, dayLocks:{}, unsubs:[]};
   identity = {name:me.name, email:me.email, studentId:me.studentId};
   round = {roundId:code, studentId:me.studentId,
@@ -748,7 +769,7 @@ function enterTeam(code, me, roundData){
     renderDashboard(); maybeAutoClose();
     if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
   }));
-  team.unsubs.push(fbDb.collection("dayLocks").where("date","==",dayKey()).onSnapshot(function(snap){
+  team.unsubs.push(fbDb.collection("dayLocks").where("date","==",team.roundDate).onSnapshot(function(snap){
     team.dayLocks = {};
     snap.forEach(function(d){ team.dayLocks[d.data().point] = d.data(); });
     renderDashboard();
@@ -765,16 +786,36 @@ function leaveTeam(){
 $("btn-create-team").addEventListener("click", function(){
   const me = teamIdentityOrToast();
   if (!me || !fbDb) return;
-  const code = makeTeamCode();
-  const ref = fbDb.collection("rounds").doc(code);
-  ref.get().then(function(doc){
-    if (doc.exists){ toast("حاول تاني | Please try again"); return; }
-    const data = {leaderUid:me.uid, leaderName:me.name, leaderEmail:me.email,
-                  createdAt: firebase.firestore.FieldValue.serverTimestamp()};
-    return ref.set(data).then(function(){
-      return ref.collection("members").doc(me.uid).set(
-        {name:me.name, email:me.email, studentId:me.studentId, avatar:myAvatar, joinedAt: firebase.firestore.FieldValue.serverTimestamp()});
-    }).then(function(){ enterTeam(code, me, data); });
+  const rDate = chosenRoundDate();
+  fbDb.collection("rounds").where("leaderUid","==",me.uid).get().then(function(snap){
+    let resume = null;
+    snap.forEach(function(doc){
+      const r = doc.data();
+      if (r.closedAt) return;
+      const rd = r.roundDate || (r.createdAt && r.createdAt.toDate
+        ? new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo"}).format(r.createdAt.toDate()) : null);
+      if (rd === rDate) resume = {code: doc.id, data: r};
+    });
+    if (resume){
+      toast("رجعناك لجولتك المفتوحة بتاريخ " + rDate + ": " + resume.code +
+            " | Resumed your open round for " + rDate + ": " + resume.code);
+      return fbDb.collection("rounds").doc(resume.code).collection("members").doc(me.uid)
+        .set({name:me.name, email:me.email, studentId:me.studentId, avatar:myAvatar,
+              joinedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true})
+        .then(function(){ enterTeam(resume.code, me, resume.data); });
+    }
+    const code = makeTeamCode();
+    const ref = fbDb.collection("rounds").doc(code);
+    return ref.get().then(function(doc){
+      if (doc.exists){ toast("حاول تاني | Please try again"); return; }
+      const data = {leaderUid:me.uid, leaderName:me.name, leaderEmail:me.email,
+                    roundDate: rDate,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()};
+      return ref.set(data).then(function(){
+        return ref.collection("members").doc(me.uid).set(
+          {name:me.name, email:me.email, studentId:me.studentId, avatar:myAvatar, joinedAt: firebase.firestore.FieldValue.serverTimestamp()});
+      }).then(function(){ enterTeam(code, me, data); });
+    });
   }).catch(function(){ toast("مشكلة في إنشاء الفريق، حاول تاني | Could not create team"); });
 });
 $("btn-join-team").addEventListener("click", function(){
@@ -851,7 +892,7 @@ $("btn-claim").addEventListener("click", function(){
   const lref = lockRef(n);
   const lock = {status:claim.status, ownerUid:claim.ownerUid, ownerName:claim.ownerName,
                  ownerAvatar:claim.ownerAvatar, claimExpiresAt:claim.claimExpiresAt,
-                 updatedAt:claim.updatedAt, date:dayKey(), point:n, roundCode:team.code};
+                 updatedAt:claim.updatedAt, date:roundDayKey(), point:n, roundCode:team.code};
   fbDb.runTransaction(function(tx){
     return Promise.all([tx.get(ref), tx.get(lref)]).then(function(docs){
       const doc = docs[0], ldoc = docs[1];
@@ -1136,8 +1177,8 @@ function renderDashboard(){
     ? Object.values(team.dayLocks).filter(function(l){ return l.status === "done"; }).length : done;
   const cline = $("community-line");
   if (cline) cline.textContent =
-    "إنجازي/فريقي: " + done + "/24 · إنجاز مجتمع سيكم النهارده: " + communityDone + "/24" +
-    " | My/team: " + done + "/24 · SEKEM community today: " + communityDone + "/24";
+    "📅 جولة " + roundDayKey() + " · إنجازي/فريقي: " + done + "/24 · إنجاز مجتمع سيكم في اليوم ده: " + communityDone + "/24" +
+    " | Round " + roundDayKey() + " · My/team: " + done + "/24 · SEKEM community that day: " + communityDone + "/24";
   const ready = done > 0;
   $("export-remaining").textContent = remaining === 0
     ? "🎉 اكتملت جولتك 24/24 | Your round is complete 24/24"
@@ -1393,7 +1434,7 @@ $("btn-save-point").addEventListener("click", function(){
       const batch = fbDb.batch();
       batch.set(fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n)), doc, {merge:true});
       batch.set(lockRef(n), {status:"done", rating:rec.rating, ownerUid:myUid(), ownerName:identity.name,
-        ownerEmail:identity.email, date:dayKey(), point:n, roundCode:team.code,
+        ownerEmail:identity.email, date:roundDayKey(), point:n, roundCode:team.code,
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
       return batch.commit();
     }).then(function(){

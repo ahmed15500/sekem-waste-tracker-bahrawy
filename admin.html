@@ -421,7 +421,7 @@ function render(){
       return esc(m.avatar||"🌴") + " " + esc(m.name||m.email||uid) + ": <b>" + mine + "</b>" +
         (m.finishedAt ? " ✅" : "");
     }).join("<br>") || '<span class="muted">—</span>';
-    const date = meta.createdAt && meta.createdAt.toDate ? fmt(meta.createdAt.toDate().toISOString()) : "—";
+    const date = (meta.roundDate ? "📅 " + meta.roundDate : "") + (meta.createdAt && meta.createdAt.toDate ? "<br><span class='muted'>أُنشئت " + fmt(meta.createdAt.toDate().toISOString()) + "</span>" : "");
     const status = meta.closedAt ? "🔒 اتقفلت 24/24 | Closed" : "🟢 مفتوحة | Open";
     return {date: date, html: "<tr><td dir='ltr'><b>" + esc(code) + "</b></td><td>" + date + "</td><td>" +
       esc(meta.leaderName||"") + "</td><td>" + memberLines + "</td><td><b>" + doneRecs.length + "/24</b></td><td>" + status + "</td></tr>"};
@@ -436,7 +436,9 @@ function render(){
     const status = d.status==="done"
       ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>'
       : '<span class="chip claimed">محجوزة | Claimed</span>';
-    return "<tr><td>"+fmt(r.dateISO)+"</td>"+
+    const rd = (roundsMeta[r.code]||{}).roundDate;
+    const late = rd && r.dateISO && Math.abs(new Date(rd+"T12:00:00") - new Date(r.dateISO)) > 36*3600*1000;
+    return "<tr><td>"+fmt(r.dateISO)+(rd?"<br><span class='muted'>📅 "+rd+(late?" ⚠️ رفع متأخر/مبكر":"")+"</span>":"")+"</td>"+
       "<td><b>"+r.n+" – "+esc(pName(p))+"</b></td>"+
       "<td>"+esc(d.ownerName||"")+"<br><span dir='ltr' class='muted'>"+esc(d.ownerEmail||"")+"</span></td>"+
       "<td>"+status+(d.notes?"<br>📝 "+esc(d.notes):"")+"</td>"+
