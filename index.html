@@ -350,8 +350,8 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <button class="btn btn-outline" id="btn-open-camera" style="display:none;margin-top:10px">📷 فتح الكاميرا | Open Camera</button>
       <button class="btn btn-outline" id="btn-upload-photo" style="margin-top:10px">🖼️ أو حمّل صورة من الجهاز | Or upload a photo</button>
       <p style="font-weight:800;color:#c62828;margin:10px 0 0">الصورة إجبارية: تصوير مباشر أو تحميل صورة — مفيش حفظ من غير صورة | Photo is mandatory: capture or upload — no save without a photo</p>
-      <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
-      <input type="file" id="upload-input" accept="image/*" hidden>
+      <input type="file" id="camera-input" accept="image/*,.heic,.heif" capture="environment" hidden>
+      <input type="file" id="upload-input" accept="image/*,.heic,.heif" hidden>
       <div class="error" id="gps-error"></div>
       <img class="photo-preview" id="photo-preview" alt="صورة النقطة | Point photo">
       <div class="meta" id="capture-meta" style="margin-top:10px"></div>
@@ -1399,21 +1399,34 @@ function paintCaptureMeta(){
 function mapsLink(lat, lng){ return "https://www.google.com/maps?q=" + lat + "," + lng; }
 
 function compressPhoto(file){
+  /* iPhone photos are huge (and sometimes HEIC): shrink hard so size is never
+     a barrier — max 1024px, quality stepped down until under ~350KB. */
   return new Promise(function(res, rej){
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = function(){
       URL.revokeObjectURL(url);
-      const max = 1280;
+      const max = 1024;
       let w = img.naturalWidth, h = img.naturalHeight;
       const scale = Math.min(1, max / Math.max(w, h));
       w = Math.round(w * scale); h = Math.round(h * scale);
       const c = document.createElement("canvas");
       c.width = w; c.height = h;
       c.getContext("2d").drawImage(img, 0, 0, w, h);
-      c.toBlob(function(blob){ blob ? res(blob) : rej(new Error("compress")); }, "image/jpeg", 0.72);
+      const qualities = [0.72, 0.6, 0.5, 0.4];
+      (function tryQ(i){
+        c.toBlob(function(blob){
+          if (!blob){ rej(new Error("compress")); return; }
+          if (blob.size <= 350000 || i >= qualities.length - 1){ res(blob); return; }
+          tryQ(i + 1);
+        }, "image/jpeg", qualities[i]);
+      })(0);
     };
-    img.onerror = rej;
+    img.onerror = function(){
+      URL.revokeObjectURL(url);
+      toast("الصورة دي بصيغة مش مدعومة (HEIC غالبًا) — صوّر من الكاميرا مباشرة أو اختار صورة تانية | Unsupported photo format (likely HEIC) — capture directly or pick another photo");
+      rej(new Error("decode"));
+    };
     img.src = url;
   });
 }
@@ -1439,7 +1452,7 @@ $("btn-save-point").addEventListener("click", function(){
   btn.disabled = true;
   if (team){
     blobToDataURL(pendingPhotoBlob).then(function(dataUrl){
-      return dataUrl.length > 850000 ? shrinkDataURL(dataUrl) : dataUrl;
+      return dataUrl.length > 500000 ? shrinkDataURL(dataUrl) : dataUrl;
     }).then(function(dataUrl){
       const doc = Object.assign({}, rec, {
         status:"done", ownerUid:myUid(), ownerName:identity.name,
