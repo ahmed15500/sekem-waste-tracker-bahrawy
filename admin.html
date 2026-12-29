@@ -323,7 +323,7 @@ function render(){
   const students = {};
   list.forEach(function(r){
     const key = r.data.ownerEmail || r.data.ownerUid || "?";
-    if (!students[key]) students[key] = {name:r.data.ownerName||key, email:r.data.ownerEmail||"",
+    if (!students[key]) students[key] = {avatar:r.data.ownerAvatar||'🌴', name:r.data.ownerName||key, email:r.data.ownerEmail||"",
       rounds:{}, done:0, claimed:0, ratings:{excellent:0,good:0,acceptable:0,bad:0}, last:""};
     const st = students[key];
     st.rounds[r.code] = true;
@@ -340,7 +340,7 @@ function render(){
     '<div class="cell"><b>'+claimed.length+'</b>محجوزة الآن | Claimed now</div>';
 
   const sRows = Object.values(students).sort(function(a,b){ return b.done-a.done; }).map(function(st){
-    return "<tr><td><b>"+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+    return "<tr><td><b>"+esc(st.avatar||"🌴")+" "+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
       "<td>"+Object.keys(st.rounds).length+"</td><td><b>"+st.done+"</b></td><td>"+st.claimed+"</td>"+
       "<td>ممتاز "+st.ratings.excellent+" · جيد "+st.ratings.good+" · مقبول "+st.ratings.acceptable+" · سيء "+st.ratings.bad+"</td>"+
       "<td>"+fmt(st.last)+"</td></tr>";

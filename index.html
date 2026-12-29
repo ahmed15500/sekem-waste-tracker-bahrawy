@@ -144,6 +144,7 @@ table.report img{width:52px;height:52px;object-fit:cover;border-radius:8px;displ
       <input type="hidden" id="f-name">
       <input type="hidden" id="f-email">
       <input type="hidden" id="f-id">
+      <button class="btn btn-outline" id="btn-avatar" style="width:100%;margin-bottom:10px">🎭 اختر الأفاتار بتاعك | Choose Your Avatar</button>
       <div id="identity-display" style="display:none;background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8;font-weight:800"></div>
       <div class="error" id="identity-error"></div>
       <div style="height:16px"></div>
@@ -262,6 +263,16 @@ table.report img{width:52px;height:52px;object-fit:cover;border-radius:8px;displ
 </div>
 
 
+
+<div id="avatar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:66;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:18px;padding:22px;max-width:520px;width:100%;line-height:1.8;max-height:90vh;overflow:auto;text-align:center">
+    <h2 style="color:#1b5e20;margin-top:0">🎭 اختر الأفاتار بتاعك<br><span dir="ltr">Choose Your Avatar</span></h2>
+    <p id="avatar-progress" style="font-weight:800;color:#6b7a6f"></p>
+    <div id="avatar-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px"></div>
+    <div style="height:14px"></div>
+    <button class="btn btn-primary" id="avatar-close" style="width:100%">تمام | Done</button>
+  </div>
+</div>
 <div id="guide-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:65;align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:18px;padding:22px;max-width:520px;width:100%;line-height:1.9;max-height:90vh;overflow:auto">
     <h2 style="color:#1b5e20;margin-top:0">📏 معايير التقييم الموحدة<br><span dir="ltr">Unified Rating Guide</span></h2>
@@ -650,7 +661,7 @@ $("btn-create-team").addEventListener("click", function(){
                   createdAt: firebase.firestore.FieldValue.serverTimestamp()};
     return ref.set(data).then(function(){
       return ref.collection("members").doc(me.uid).set(
-        {name:me.name, email:me.email, studentId:me.studentId, joinedAt: firebase.firestore.FieldValue.serverTimestamp()});
+        {name:me.name, email:me.email, studentId:me.studentId, avatar:myAvatar, joinedAt: firebase.firestore.FieldValue.serverTimestamp()});
     }).then(function(){ enterTeam(code, me, data); });
   }).catch(function(){ toast("مشكلة في إنشاء الفريق، حاول تاني | Could not create team"); });
 });
@@ -663,7 +674,7 @@ $("btn-join-team").addEventListener("click", function(){
   ref.get().then(function(doc){
     if (!doc.exists){ toast("الكود ده مش موجود، اتأكد منه | Team code not found"); return; }
     return ref.collection("members").doc(me.uid).set(
-      {name:me.name, email:me.email, studentId:me.studentId, joinedAt: firebase.firestore.FieldValue.serverTimestamp()},
+      {name:me.name, email:me.email, studentId:me.studentId, avatar:myAvatar, joinedAt: firebase.firestore.FieldValue.serverTimestamp()},
       {merge:true}).then(function(){ enterTeam(code, me, doc.data()); });
   }).catch(function(){ toast("مشكلة في الانضمام، حاول تاني | Could not join team"); });
 });
@@ -722,7 +733,7 @@ $("btn-claim").addEventListener("click", function(){
   const n = currentPoint;
   const ref = fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n));
   const claim = {status:"claimed", ownerUid:myUid(), ownerName:identity.name,
-                 ownerEmail:identity.email, studentId:identity.studentId,
+                 ownerEmail:identity.email, studentId:identity.studentId, ownerAvatar:myAvatar,
                  claimExpiresAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 2*60*60*1000),
                  updatedAt: firebase.firestore.FieldValue.serverTimestamp()};
   const lref = lockRef(n);
@@ -796,6 +807,74 @@ $("btn-rating-guide").addEventListener("click", function(){ $("guide-modal").sty
 $("guide-close").addEventListener("click", function(){ $("guide-modal").style.display = "none"; });
 $("guide-modal").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
 
+
+/* ---------- avatars with achievement unlocks ---------- */
+const AVATARS = [
+  {id:"palm", e:"🌴", ar:"نخلة", en:"Palm", need:0},
+  {id:"leaf", e:"🌿", ar:"ورقة خضرا", en:"Leaf", need:0},
+  {id:"sunflower", e:"🌻", ar:"عباد الشمس", en:"Sunflower", need:0},
+  {id:"bee", e:"🐝", ar:"نحلة", en:"Bee", need:0},
+  {id:"camel", e:"🐪", ar:"جمل", en:"Camel", need:0},
+  {id:"falcon", e:"🦅", ar:"صقر", en:"Falcon", need:0},
+  {id:"nile", e:"🌊", ar:"النيل", en:"Nile", need:0},
+  {id:"star", e:"⭐", ar:"نجمة", en:"Star", need:0},
+  {id:"sprout", e:"🌱", ar:"برعم الأمل", en:"Sprout of Hope", need:10},
+  {id:"compost", e:"♻️", ar:"بطل الكمبوست", en:"Compost Hero", need:25},
+  {id:"guardian", e:"🛡️", ar:"حارس النيل", en:"Nile Guardian", need:50},
+  {id:"pharaoh", e:"👑", ar:"فرعون النقاط", en:"Pharaoh of Points", need:100},
+  {id:"legend", e:"🏆", ar:"أسطورة سيكم", en:"SEKEM Legend", need:200}
+];
+let myAvatar = "🌴", myTotalDone = 0;
+function avatarEmoji(id){ const a = AVATARS.filter(function(x){ return x.id === id; })[0]; return a ? a.e : "🌴"; }
+function loadProfile(){
+  const uid = myUid(); if (!uid || !fbDb) return;
+  fbDb.collection("profiles").doc(uid).get().then(function(d){
+    if (d.exists){
+      myAvatar = avatarEmoji(d.data().avatar);
+      myTotalDone = d.data().totalDone || 0;
+    }
+    updateAvatarBtn(); renderDashboard();
+  }).catch(function(){});
+}
+function updateAvatarBtn(){
+  $("btn-avatar").textContent = myAvatar + " الأفاتار بتاعي — غيّره | My Avatar — Change";
+}
+function renderAvatarGrid(){
+  $("avatar-progress").textContent = "نقاطك المنجزة: " + myTotalDone + " | Your completed points: " + myTotalDone;
+  $("avatar-grid").innerHTML = AVATARS.map(function(a){
+    const locked = myTotalDone < a.need;
+    const selected = myAvatar === a.e;
+    return '<button data-avatar="'+a.id+'" '+(locked?"disabled":"")+
+      ' style="border:3px solid '+(selected?"#2e7d32":"#dfe6d8")+';border-radius:16px;background:'+(locked?"#f1f1f1":"#fbf8ef")+
+      ';padding:12px 4px;font-family:inherit;cursor:'+(locked?"not-allowed":"pointer")+';opacity:'+(locked?".55":"1")+'">'+
+      '<span style="font-size:36px;display:block">'+(locked?"🔒":a.e)+'</span>'+
+      '<b style="font-size:13px">'+a.ar+'</b><br><span dir="ltr" style="font-size:11px;color:#6b7a6f">'+a.en+'</span>'+
+      (locked?'<br><span style="font-size:11px;font-weight:800;color:#c62828">'+a.need+' نقطة | pts</span>':"")+
+      '</button>';
+  }).join("");
+  document.querySelectorAll("[data-avatar]").forEach(function(b){
+    b.addEventListener("click", function(){
+      const a = AVATARS.filter(function(x){ return x.id === b.dataset.avatar; })[0];
+      if (!a || myTotalDone < a.need) return;
+      myAvatar = a.e; updateAvatarBtn(); renderAvatarGrid(); renderDashboard();
+      const uid = myUid();
+      if (uid && fbDb) fbDb.collection("profiles").doc(uid).set(
+        {avatar:a.id, name:identity?identity.name:"", email:identity?identity.email:"",
+         updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
+      if (team && uid) fbDb.collection("rounds").doc(team.code).collection("members").doc(uid)
+        .set({avatar:a.e}, {merge:true});
+      toast(a.e + " بقى الأفاتار بتاعك ✓ | Avatar set ✓");
+    });
+  });
+}
+$("btn-avatar").addEventListener("click", function(){
+  if (!myUid()){ toast("سجّل دخول Google الأول | Sign in with Google first"); return; }
+  renderAvatarGrid();
+  $("avatar-modal").style.display = "flex";
+});
+$("avatar-close").addEventListener("click", function(){ $("avatar-modal").style.display = "none"; });
+$("avatar-modal").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
+
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
 
@@ -804,13 +883,13 @@ function renderDashboard(){
   const done = doneCount();
   $("progress-count").textContent = done;
   $("progress-bar").style.width = (done/24*100) + "%";
-  $("who-line").textContent = identity.name + " · " + identity.studentId;
+  $("who-line").textContent = myAvatar + " " + identity.name + " · " + myTotalDone + " نقطة | pts";
   $("round-line").textContent = "رقم الجولة | Round: " + round.roundId;
   $("btn-new-round").style.display = team ? "none" : "";
   const tb = $("team-bar");
   if (team){
     const link = location.origin + location.pathname + "?team=" + team.code;
-    const members = Object.values(team.members).map(function(m){ return m.name; }).join(" · ");
+    const members = Object.values(team.members).map(function(m){ return (m.avatar||"🌴") + " " + m.name; }).join(" · ");
     tb.style.display = "block";
     tb.innerHTML = "👥 <b>جولة فريق | Team:</b> <span dir='ltr' style='font-weight:900;letter-spacing:2px'>" + esc(team.code) + "</span>" +
       (team.isLeader ? " — انت القائد | You are the leader" : " — القائد | Leader: " + esc(team.leaderName || "")) + "<br>" +
@@ -846,7 +925,7 @@ function renderDashboard(){
       status = (lk.status === "done" ? "✅ تمت النهارده: " : "🔒 محجوزة النهارده: ") + (lk.ownerName || "") + " | Locked today";
       b.className = "point claimed";
     } else if (tp && tp.status === "claimed" && !claimExpired(tp)){
-      status = "✋ محجوزة: " + (tp.ownerName || "") + " | Claimed";
+      status = "✋ محجوزة: " + (tp.ownerAvatar||"") + " " + (tp.ownerName || "") + " | Claimed";
       b.className = "point claimed";
     } else {
       status = "متاحة | Available";
@@ -1052,7 +1131,7 @@ $("btn-save-point").addEventListener("click", function(){
     }).then(function(dataUrl){
       const doc = Object.assign({}, rec, {
         status:"done", ownerUid:myUid(), ownerName:identity.name,
-        ownerEmail:identity.email, studentId:identity.studentId, photo:dataUrl,
+        ownerEmail:identity.email, studentId:identity.studentId, ownerAvatar:myAvatar, photo:dataUrl,
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       delete doc.submitted;
@@ -1063,6 +1142,14 @@ $("btn-save-point").addEventListener("click", function(){
         claimExpiresAt:null, updatedAt: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true});
       return batch.commit();
     }).then(function(){
+      if (!isUpdate){
+        myTotalDone++;
+        const uid = myUid();
+        if (uid && fbDb) fbDb.collection("profiles").doc(uid).set(
+          {totalDone: firebase.firestore.FieldValue.increment(1)}, {merge:true});
+        const unlocked = AVATARS.filter(function(a){ return a.need === myTotalDone; })[0];
+        if (unlocked) toast("🎉 فتحت أفاتار جديد: " + unlocked.e + " " + unlocked.ar + " | New avatar unlocked: " + unlocked.en);
+      }
       round.points[n] = Object.assign({}, rec, {ownerName:identity.name, ownerUid:myUid()});
       toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓");
       renderDashboard(); show("screen-dashboard");
@@ -1394,7 +1481,7 @@ if (new URLSearchParams(location.search).get("demo") === "1"){
   if (teamParam) $("f-team-code").value = teamParam.toUpperCase();
   if (fbAuth){
     fbAuth.onAuthStateChanged(function(user){
-      if (user && (user.email||"").endsWith("@hu.edu.eg")) applyAuthIdentity(user);
+      if (user && (user.email||"").endsWith("@hu.edu.eg")){ applyAuthIdentity(user); loadProfile(); }
     });
   }
   if (identity){
