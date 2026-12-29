@@ -295,6 +295,11 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
           <div class="sync" id="round-line" style="margin-top:4px"></div>
           <div class="team-avatars" id="team-avatars"></div>
           <div class="sync" id="community-line" style="margin-top:8px;font-size:14px"></div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label for="dash-round-date" style="font-weight:900">📅 تاريخ الجولة | Round date</label>
+            <input type="date" id="dash-round-date" style="padding:7px;border:1.5px solid #cfd8c9;border-radius:9px;font-size:15px">
+          </div>
+          <div style="font-size:12px;color:#6b7a6f">غيّر التاريخ لو بتسجل نزول يوم تاني — الحجوزات هتظهر بتاعة اليوم ده بس | Change it to record another day — claims shown are for that day only.</div>
         </div>
       </div>
       <div class="bar" style="display:none"><div id="progress-bar"></div></div>
@@ -767,12 +772,22 @@ function enterTeam(code, me, roundData){
     renderDashboard(); maybeAutoClose();
     if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
   }));
-  team.unsubs.push(fbDb.collection("dayLocks").where("date","==",team.roundDate).onSnapshot(function(snap){
+  team.locksUnsub = fbDb.collection("dayLocks").where("date","==",team.roundDate).onSnapshot(function(snap){
     team.dayLocks = {};
     snap.forEach(function(d){ team.dayLocks[d.data().point] = d.data(); });
     renderDashboard();
     if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
-  }));
+  });
+  team.unsubs.push(function(){ if (team && team.locksUnsub) team.locksUnsub(); });
+  const drd = $("dash-round-date");
+  if (drd){
+    drd.value = team.roundDate;
+    const today = dayKey();
+    const d0 = new Date(today + "T12:00:00");
+    const mn = new Date(d0); mn.setDate(mn.getDate() - 7);
+    const mx = new Date(d0); mx.setDate(mx.getDate() + 7);
+    drd.min = mn.toISOString().slice(0,10); drd.max = mx.toISOString().slice(0,10);
+  }
   renderDashboard();
   show("screen-dashboard");
   toast("👥 انت في جولة الفريق " + code + " | You are in team round " + code);
@@ -1097,6 +1112,28 @@ function maybeAutoClose(){
       confetti(90);
     }).catch(function(){ team.closed = false; });
 }
+
+
+/* leader/member switches the round date: locks follow the chosen day only */
+document.addEventListener("change", function(e){
+  if (!e.target || e.target.id !== "dash-round-date" || !team) return;
+  const nd = e.target.value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nd) || nd === team.roundDate) return;
+  team.roundDate = nd;
+  if (team.locksUnsub) team.locksUnsub();
+  team.dayLocks = {};
+  team.locksUnsub = fbDb.collection("dayLocks").where("date","==",nd).onSnapshot(function(snap){
+    team.dayLocks = {};
+    snap.forEach(function(d){ team.dayLocks[d.data().point] = d.data(); });
+    renderDashboard();
+    if ($("screen-point").classList.contains("active") && currentPoint) applyTeamPointUI(currentPoint);
+  });
+  if (team.isLeader){
+    fbDb.collection("rounds").doc(team.code).set({roundDate: nd}, {merge:true}).catch(function(){});
+  }
+  toast("📅 تاريخ الجولة بقى " + nd + " — الحجوزات المعروضة بتاعة اليوم ده | Round date is now " + nd);
+  renderDashboard();
+});
 
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
