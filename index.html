@@ -248,7 +248,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         <div id="signin-waiting" style="display:none;margin-top:8px;font-weight:800;color:#2e7d32">⏳ مستنيك ترجع… بعد تسجيل الدخول اقفل تبويب جوجل وارجع للتراكر | Waiting for you — close the Google tab and come back</div>
         <div style="height:10px"></div>
         <button type="button" class="btn" id="btn-google-signin" style="display:block;width:100%;text-align:center;background:#fff;border:2px solid #2e7d32;color:#2e7d32">تسجيل دخول Google بالجامعة | Google Sign-in (HU)</button>
-        <div style="margin-top:8px;font-size:13px">لو النافذة مفتحتش: <a id="signin-fallback" href="#" target="_blank" rel="noopener">سجّل دخول من هنا</a> وبعدين ارجع للتراكر | <span dir="ltr">If the window does not open, use this link, then come back.</span></div>
+        <div style="margin-top:8px;font-size:13px"><span class="lang-ar">لو النافذة مفتحتش: <a id="signin-fallback" href="#" target="_blank" rel="noopener">سجّل دخول من هنا</a> وبعدين ارجع للتراكر</span><span class="lang-en" dir="ltr">If the window does not open, <a id="signin-fallback-en" href="#" target="_blank" rel="noopener">sign in here</a>, then come back to the tracker.</span></div>
         <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-weight:700">
           <input type="checkbox" id="f-signedin" style="width:22px;height:22px;margin-top:3px">
           <span>سجّلت دخول بإيميل الجامعة | I signed in with my university email</span>
@@ -265,16 +265,14 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <div style="display:grid;gap:12px">
         <div style="background:#fff;border:2.5px solid #2e7d32;border-radius:18px;padding:16px;line-height:1.8">
           <b style="font-size:19px">🧍 الخيار الأول: جولة فردية | Option 1: Solo Round</b><br>
-          هتنزل <b>لوحدك</b> وتغطي النقاط بنفسك، من غير فريق ومن غير كود. مناسبة لو مفيش فريق معاك النهارده.<br>
-          <span dir="ltr">You go <b>alone</b> and cover points yourself — no team, no code.</span>
+          <span class="lang-ar">هتنزل <b>لوحدك</b> وتغطي النقاط بنفسك، من غير فريق ومن غير كود. مناسبة لو مفيش فريق معاك النهارده.</span><span class="lang-en" dir="ltr">You go <b>alone</b> and cover points yourself — no team, no code.</span>
           <div style="height:10px"></div>
           <button class="btn btn-primary" id="btn-start">ابدأ لوحدي | Start Solo</button>
         </div>
         <div style="text-align:center;font-weight:900;color:#6b7a6f">— أو | OR —</div>
         <div style="background:#eef6ee;border:2.5px solid #81c784;border-radius:18px;padding:16px;line-height:1.8">
           <b style="font-size:19px">👥 الخيار التاني: جولة فريق | Option 2: Team Round</b><br>
-          هتشتغلوا <b>مع بعض</b> وتقسموا النقاط: القائد ينشئ الجولة ويبعت الكود، وكل طالب ينضم بالكود ويحجز نقاطه ويعدل شغله بس.<br>
-          <span dir="ltr">You work <b>together</b> and split the points: the leader creates the round and shares the code; each student joins, claims points, and edits only their own work.</span>
+          <span class="lang-ar">هتشتغلوا <b>مع بعض</b> وتقسموا النقاط: القائد ينشئ الجولة ويبعت الكود، وكل طالب ينضم بالكود ويحجز نقاطه ويعدل شغله بس.</span><span class="lang-en" dir="ltr">You work <b>together</b> and split the points: the leader creates the round and shares the code; each student joins, claims points, and edits only their own work.</span>
           <div style="height:10px"></div>
           <button class="btn" id="btn-create-team" style="width:100%;background:#2e7d32;color:#fff">أنا القائد: إنشاء فريق | I'm the leader: Create Team</button>
           <div style="height:12px"></div>
@@ -429,7 +427,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 
 <div id="avatar-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:66;align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:18px;padding:22px;max-width:520px;width:100%;line-height:1.8;max-height:90vh;overflow:auto;text-align:center">
-    <h2 style="color:#1b5e20;margin-top:0">🎭 اختر الأفاتار بتاعك<br><span dir="ltr">Choose Your Avatar</span></h2>
+    <h2 style="color:#1b5e20;margin-top:0"><span class="lang-ar">🎭 اختر الأفاتار بتاعك</span><span class="lang-en" dir="ltr">🎭 Choose Your Avatar</span></h2>
     <div id="avatar-next" style="font-weight:800"></div>
     <div style="background:#e8f2e4;border-radius:99px;height:16px;overflow:hidden;margin:8px 0"><div id="avatar-bar" style="background:linear-gradient(90deg,#43a047,#1b5e20);height:100%;width:0%"></div></div>
     <p id="avatar-progress" style="font-weight:800;color:#6b7a6f"></p>
@@ -440,11 +438,11 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 </div>
 <div id="guide-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:65;align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:18px;padding:22px;max-width:520px;width:100%;line-height:1.9;max-height:90vh;overflow:auto">
-    <h2 style="color:#1b5e20;margin-top:0">📏 معايير التقييم الموحدة<br><span dir="ltr">Unified Rating Guide</span></h2>
-    <p><b style="color:#2e7d32">ممتاز | Excellent:</b> النقطة نظيفة تمامًا، الحاويات غير ممتلئة ومغلقة، الفرز صحيح، ولا مخلفات حولها.<br><span dir="ltr">Perfectly clean, bins not full and closed, correct sorting, nothing around.</span></p>
-    <p><b style="color:#558b2f">جيد | Good:</b> نظيفة غالبًا، مخلفات بسيطة داخل الحاوية، لا بعثرة حولها.<br><span dir="ltr">Mostly clean, minor waste inside the bin, no scattering around.</span></p>
-    <p><b style="color:#e65100">مقبول | Acceptable:</b> الحاوية شبه ممتلئة أو مخلفات جزئية حولها، تحتاج متابعة قريبة.<br><span dir="ltr">Bin nearly full or some waste around it; needs close follow-up.</span></p>
-    <p><b style="color:#c62828">سيء | Bad:</b> ممتلئة أو مبعثرة أو روائح/تسرب، تحتاج تدخل فوري. اكتب ملاحظة توضح المشكلة.<br><span dir="ltr">Overflowing, scattered, smell/leak; needs immediate action. Add a note.</span></p>
+    <h2 style="color:#1b5e20;margin-top:0"><span class="lang-ar">📏 معايير التقييم الموحدة</span><span class="lang-en" dir="ltr">📏 Unified Rating Guide</span></h2>
+    <p><b style="color:#2e7d32">ممتاز | Excellent:</b> <span class="lang-ar">النقطة نظيفة تمامًا، الحاويات غير ممتلئة ومغلقة، الفرز صحيح، ولا مخلفات حولها.</span><span class="lang-en" dir="ltr">Perfectly clean, bins not full and closed, correct sorting, nothing around.</span></p>
+    <p><b style="color:#558b2f">جيد | Good:</b> <span class="lang-ar">نظيفة غالبًا، مخلفات بسيطة داخل الحاوية، لا بعثرة حولها.</span><span class="lang-en" dir="ltr">Mostly clean, minor waste inside the bin, no scattering around.</span></p>
+    <p><b style="color:#e65100">مقبول | Acceptable:</b> <span class="lang-ar">الحاوية شبه ممتلئة أو مخلفات جزئية حولها، تحتاج متابعة قريبة.</span><span class="lang-en" dir="ltr">Bin nearly full or some waste around it; needs close follow-up.</span></p>
+    <p><b style="color:#c62828">سيء | Bad:</b> <span class="lang-ar">ممتلئة أو مبعثرة أو روائح/تسرب، تحتاج تدخل فوري. اكتب ملاحظة توضح المشكلة.</span><span class="lang-en" dir="ltr">Overflowing, scattered, smell/leak; needs immediate action. Add a note.</span></p>
     <button class="btn btn-primary" id="guide-close" style="width:100%">تمام | Got it</button>
   </div>
 </div>
@@ -2107,6 +2105,12 @@ function applyLang(){
   });
   document.querySelectorAll(".point .ar").forEach(function(el){
     el.style.display = LANG === "ar" ? "" : "none";
+  });
+  document.querySelectorAll(".lang-ar").forEach(function(el){
+    el.style.display = LANG === "ar" ? "" : "none";
+  });
+  document.querySelectorAll(".lang-en").forEach(function(el){
+    el.style.display = LANG === "ar" ? "none" : "";
   });
   const btn = document.getElementById("lang-toggle");
   if (btn) btn.textContent = LANG === "ar" ? "🌐 English" : "🌐 العربية";
