@@ -122,6 +122,7 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
   <div class="card">
     <h2>ملخص الفترة | Period Summary</h2>
     <div class="summary" id="summary"></div>
+    <p class="muted" id="scope-note"></p>
     <div id="admin-charts" style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;margin-top:16px">
       <div style="text-align:center">
         <div id="rating-donut" style="width:150px;height:150px;border-radius:50%;margin:0 auto;background:#e3ead9;position:relative">
@@ -369,23 +370,24 @@ function render(){
   if (!currentUser) return;
   const list = filtered();
   const done = list.filter(function(r){ return r.data.status==="done"; });
-  const claimed = list.filter(function(r){ return r.data.status==="claimed"; });
+  const claimed = list.filter(function(r){ return r.data.status==="claimed" && r.data.claimExpiresAt && r.data.claimExpiresAt.toMillis() > Date.now(); });
   const students = {};
   list.forEach(function(r){
-    const key = r.data.ownerEmail || r.data.ownerUid || "?";
+    if (!r.data.ownerEmail && !r.data.ownerUid) return;
+    const key = r.data.ownerEmail || r.data.ownerUid;
     if (!students[key]) students[key] = {avatar:r.data.ownerAvatar||'🌴', name:r.data.ownerName||key, email:r.data.ownerEmail||"",
       rounds:{}, done:0, claimed:0, ratings:{excellent:0,good:0,acceptable:0,bad:0}, last:""};
     const st = students[key];
     st.rounds[r.code] = true;
     if (r.data.status==="done"){ st.done++; if (st.ratings[r.data.rating]!=null) st.ratings[r.data.rating]++; }
-    if (r.data.status==="claimed") st.claimed++;
+    if (r.data.status==="claimed" && r.data.claimExpiresAt && r.data.claimExpiresAt.toMillis() > Date.now()) st.claimed++;
     if (r.dateISO && r.dateISO > st.last) st.last = r.dateISO;
   });
   const roundCodes = {};
   list.forEach(function(r){ roundCodes[r.code]=true; });
   $("summary").innerHTML =
     '<div class="cell"><b>'+Object.keys(roundCodes).length+'</b>جولة فريق | Team rounds</div>'+
-    '<div class="cell"><b>'+Object.keys(students).length+'</b>طالب نزل | Students out</div>'+
+    '<div class="cell"><b>'+Object.values(students).filter(function(st){return st.done>0;}).length+'</b>طالب نزل | Students out</div>'+
     '<div class="cell"><b>'+done.length+'</b>نقطة تمت | Points done</div>'+
     '<div class="cell"><b>'+claimed.length+'</b>محجوزة الآن | Claimed now</div>';
 
@@ -428,13 +430,16 @@ function render(){
   });
   $("rating-donut").style.background = done.length ? "conic-gradient(" + stops.join(",") + ")" : "#e3ead9";
   $("donut-total").textContent = done.length;
+  $("scope-note").textContent = "النطاق: آخر 300 جولة محملة · آخر تحديث " +
+    new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit"}).format(new Date()) +
+    " | Scope: latest 300 loaded rounds";
   const days = [];
   for (let i = 6; i >= 0; i--){
     const d = new Date(Date.now() - i * 86400000);
     days.push({key: cairoDay(d), label: new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",weekday:"short"}).format(d), count:0});
   }
-  records.forEach(function(r){
-    if (r.data.status !== "done" || !r.dateISO) return;
+  done.forEach(function(r){
+    if (!r.dateISO) return;
     const day = days.filter(function(x){ return x.key === cairoDay(new Date(r.dateISO)); })[0];
     if (day) day.count++;
   });
@@ -534,7 +539,7 @@ $("btn-point-pdf").addEventListener("click", function(){
     const page = document.createElement("div"); page.className="pdf-page";
     page.innerHTML = rep.list.slice(i,i+2).map(function(r){
       return '<div class="pdf-photo">'+(r.data.photo?'<img src="'+r.data.photo+'">':"")+
-        '<div class="cap">'+fmt(r.dateISO)+" — "+ratingLabel(r.data.rating)+" · 👤 "+esc(r.data.ownerName||"")+
+        '<div class="cap">'+fmt(r.dateISO)+" — "+ratingLabel(r.data.rating)+
         (r.data.notes?"<br>📝 "+esc(r.data.notes):"")+"</div></div>";
     }).join("");
     root.appendChild(page);

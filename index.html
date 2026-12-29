@@ -248,7 +248,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
         </label>
       </div>
       <div style="height:16px"></div>
-      <button class="btn btn-primary" id="btn-start">بدء جولة فردية | Start Solo Round</button>
+      <button class="btn btn-primary" id="btn-start">بدء جولة فردية (فريق من طالب واحد) | Start Solo Round</button>
       <div style="height:18px"></div>
       <div style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:14px;padding:14px;line-height:1.8">
         <b>👥 جولة فريق | Team Round</b><br>
@@ -280,6 +280,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
           <div class="who" id="who-line" style="font-weight:900;color:var(--green);font-size:17px"></div>
           <div class="sync" id="round-line" style="margin-top:4px"></div>
           <div class="team-avatars" id="team-avatars"></div>
+          <div class="sync" id="community-line" style="margin-top:8px;font-size:14px"></div>
         </div>
       </div>
       <div class="bar" style="display:none"><div id="progress-bar"></div></div>
@@ -313,6 +314,8 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 
     <div class="footer-actions">
       <button class="btn btn-ghost" id="btn-new-round">جولة جديدة | New Round</button>
+      <p class="notice" id="privacy-note" style="margin-top:14px">🔒 خصوصية: صورتك وموقعك ووقت التسجيل بيتحفظوا لمتابعة نقاط المخلفات بس، وبيشوفهم المشرفون. تجنب تصوير الوجوه والأطفال ولوحات السيارات. | Privacy: your photo, GPS and timestamp are stored only for waste-point monitoring and seen by supervisors. Avoid photographing faces, children and license plates.</p>
+      <button class="btn btn-danger-ghost" id="btn-signout">تسجيل الخروج | Sign Out</button>
       <button class="btn btn-danger-ghost" id="btn-change-student">تغيير الطالب | Change Student</button>
     </div>
   </section>
@@ -660,28 +663,9 @@ window.addEventListener("focus", onReturnFromSignin);
 })();
 
 $("btn-start").addEventListener("click", function(){
-  const name = $("f-name").value.trim();
-  const email = $("f-email").value.trim().toLowerCase();
-  const sid = $("f-id").value.trim();
-  let err = validateIdentity(name, email, sid);
-  if (!err && !$("f-signedin").checked)
-    err = "سجّل دخول Google بإيميل الجامعة الأول | Sign in to Google with your university email first.";
-  const box = $("identity-error");
-  if (err){ box.textContent = err; box.classList.add("show"); return; }
-  box.classList.remove("show");
-  const sameStudent = identity && identity.studentId === sid && identity.email === email;
-  identity = {name:name, email:email, studentId:sid};
-  saveJSON(LS_IDENTITY, identity);
-  if (!round || !sameStudent || round.studentId !== sid){
-    round = {roundId: makeRoundId(sid), studentId:sid, startedAt:new Date().toISOString(), points:{}};
-    saveJSON(LS_ROUND, round);
-    idb.clear().catch(function(){});
-  }
-  renderDashboard();
-  show("screen-dashboard");
-  retryPending();
+  /* Solo is a one-person team round: same Firestore, day lock, admin visibility. */
+  $("btn-create-team").click();
 });
-
 
 /* ---------- team mode (hybrid: self-claim + leader reassign) ---------- */
 function claimExpired(tp){
@@ -851,7 +835,9 @@ $("btn-claim").addEventListener("click", function(){
                  claimExpiresAt: firebase.firestore.Timestamp.fromMillis(Date.now() + 2*60*60*1000),
                  updatedAt: firebase.firestore.FieldValue.serverTimestamp()};
   const lref = lockRef(n);
-  const lock = Object.assign({}, claim, {date:dayKey(), point:n, roundCode:team.code});
+  const lock = {status:claim.status, ownerUid:claim.ownerUid, ownerName:claim.ownerName,
+                 ownerAvatar:claim.ownerAvatar, claimExpiresAt:claim.claimExpiresAt,
+                 updatedAt:claim.updatedAt, date:dayKey(), point:n, roundCode:team.code};
   fbDb.runTransaction(function(tx){
     return Promise.all([tx.get(ref), tx.get(lref)]).then(function(docs){
       const doc = docs[0], ldoc = docs[1];
@@ -1082,7 +1068,7 @@ function renderDashboard(){
       status = "✓ " + RATINGS[rec.rating] + " · " + fmtCairoShort(rec.photoDateTime) +
         (rec.ownerName ? " · " + rec.ownerName : "");
       sync = rec.submitted
-        ? '<div class="sync">تم الإرسال | Sent</div>'
+        ? '<div class="sync">🟢 مسجل رسميًا | Officially recorded</div>'
         : '<div class="sync pending">⏳ بانتظار الإرسال | Pending sync</div>';
     } else if (dayLockOther(p.n)){
       const lk = dayLockOther(p.n);
@@ -1104,10 +1090,18 @@ function renderDashboard(){
   });
 
   const remaining = 24 - done;
-  const ready = remaining === 0;
-  $("export-remaining").textContent = ready
+  const communityDone = team && team.dayLocks
+    ? Object.values(team.dayLocks).filter(function(l){ return l.status === "done"; }).length : done;
+  const cline = $("community-line");
+  if (cline) cline.textContent =
+    "إنجازي/فريقي: " + done + "/24 · إنجاز مجتمع سيكم النهارده: " + communityDone + "/24" +
+    " | My/team: " + done + "/24 · SEKEM community today: " + communityDone + "/24";
+  const ready = done > 0;
+  $("export-remaining").textContent = remaining === 0
     ? "🎉 اكتملت الجولة 24/24 | Round complete 24/24"
-    : "متبقي " + remaining + " نقطة لإكمال التقرير | " + remaining + " point(s) left to unlock the report";
+    : communityDone >= 24
+      ? "🎉 مجتمع سيكم كمل 24/24 النهارده — تقريرك جزئي " + done + "/24 | Community complete 24/24 today — your report is partial " + done + "/24"
+      : "تقرير جزئي متاح دلوقتي (" + done + "/24) — متبقي " + remaining + " نقطة للاكتمال | Partial report available now (" + done + "/24) — " + remaining + " point(s) left";
   ["btn-preview","btn-pdf","btn-share"].forEach(function(id){ $(id).disabled = !ready; });
 }
 
@@ -1457,7 +1451,7 @@ function allPhotoDataURLs(){
 
 $("btn-preview").addEventListener("click", function(){
   allPhotoDataURLs().then(function(photos){
-    let rows = POINTS.map(function(p, i){
+    let rows = POINTS.filter(function(p){ return round.points[p.n]; }).map(function(p){ const i = p.n - 1;
       const rec = round.points[p.n];
       return "<tr><td>" + p.n + "</td>" +
         "<td><b>" + esc(pointName(p)) + "</b>" +
@@ -1482,7 +1476,7 @@ function buildPdfPages(photos){
   root.innerHTML = "";
   /* cover / summary + table (split 12 + 12 so no row is cut off the A4 page) */
   function tableRows(list){
-    return list.map(function(p){
+    return list.filter(function(p){ return round.points[p.n]; }).map(function(p){
       const rec = round.points[p.n];
       return "<tr><td>" + p.n + "</td><td><b>" + esc(pointName(p)) + "</b>" +
         (rec.ownerName ? "<br>👤 " + esc(rec.ownerName) : "") + "</td>" +
@@ -1515,10 +1509,11 @@ function buildPdfPages(photos){
     tableHead + tableRows(POINTS.slice(12)) + "</tbody></table>";
   root.appendChild(tablePage2);
   /* photo pages: 2 per page */
-  for (let i = 0; i < POINTS.length; i += 2){
+  const donePts = POINTS.filter(function(p){ return round.points[p.n]; });
+  for (let i = 0; i < donePts.length; i += 2){
     const page = document.createElement("div");
     page.className = "pdf-page";
-    page.innerHTML = [POINTS[i], POINTS[i+1]].filter(Boolean).map(function(p){
+    page.innerHTML = [donePts[i], donePts[i+1]].filter(Boolean).map(function(p){
       const rec = round.points[p.n];
       const photo = photos[p.n-1];
       return '<div class="pdf-photo">' +
@@ -1623,6 +1618,24 @@ $("btn-new-round").addEventListener("click", function(){
     idb.clear().catch(function(){});
     renderDashboard();
     toast("جولة جديدة ✓ | New round ✓");
+  });
+});
+$("btn-signout").addEventListener("click", function(){
+  askConfirm("تسجيل الخروج ومسح بياناتك من الجهاز ده؟ Sign out and clear your data from this device?", function(){
+    leaveTeam();
+    identity = null; round = null;
+    localStorage.removeItem(LS_IDENTITY);
+    localStorage.removeItem(LS_ROUND);
+    localStorage.removeItem("sekem-waste-identity-draft");
+    idb.clear().catch(function(){});
+    const done = function(){
+      $("f-name").value = ""; $("f-email").value = ""; $("f-id").value = "";
+      $("f-signedin").checked = false;
+      const idc = $("identity-card"); if (idc) idc.style.display = "none";
+      show("screen-identity");
+      toast("تم تسجيل الخروج ✓ | Signed out ✓");
+    };
+    if (fbAuth) fbAuth.signOut().then(done).catch(done); else done();
   });
 });
 $("btn-change-student").addEventListener("click", function(){
