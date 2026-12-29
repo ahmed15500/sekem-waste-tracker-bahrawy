@@ -1665,6 +1665,21 @@ function compressPhoto(file){
   });
 }
 
+/* Drive photo folders: SEKEM Waste Photos / date / student / point.
+   Set DRIVE_UPLOAD_URL to the Apps Script web-app URL (drive-upload.gs). */
+const DRIVE_UPLOAD_URL = "";
+function uploadPhotoToDrive(rec, dataUrl){
+  if (!DRIVE_UPLOAD_URL || !dataUrl) return;
+  const payload = {
+    date: rec.roundDate || roundDayKey(),
+    student: identity ? identity.name : "unknown",
+    fileName: "Point-" + currentPoint + "-" + (rec.rating || "") + ".jpg",
+    photoBase64: dataUrl.split(",")[1] || ""
+  };
+  fetch(DRIVE_UPLOAD_URL, {method:"POST", mode:"no-cors",
+    headers:{"Content-Type":"text/plain"}, body: JSON.stringify(payload)}).catch(function(){});
+}
+
 /* ---------- save + Google Form submission ---------- */
 $("btn-save-point").addEventListener("click", function(){
   if (teamLockGuard()) return;
@@ -1710,6 +1725,7 @@ $("btn-save-point").addEventListener("click", function(){
         if (unlocked){ confetti(70); toast("🎉 فتحت أفاتار جديد: " + unlocked.e + " " + unlocked.ar + " | New avatar unlocked: " + unlocked.en); }
       }
       round.points[n] = Object.assign({}, rec, {ownerName:identity.name, ownerUid:myUid()});
+      uploadPhotoToDrive(rec, dataUrl);
       toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓"); confetti(doneCount() >= 24 ? 90 : 30);
       renderDashboard(); show("screen-dashboard");
       submitPoint(n);
