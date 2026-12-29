@@ -333,6 +333,30 @@ auth.onAuthStateChanged(function(user){
   });
 });
 
+
+/* admin retrieve: release a claimed point back to available */
+document.addEventListener("click", function(e){
+  const btn = e.target.closest ? e.target.closest("button[data-release]") : null;
+  if (!btn) return;
+  const code = btn.dataset.code, n = btn.dataset.n;
+  if (!confirm("استرجاع النقطة " + n + " من جولة " + code + "؟ هتبقى متاحة للحجز من جديد | Retrieve point " + n + "?")) return;
+  const meta = roundsMeta[code] || {};
+  const rec = records.filter(function(r){ return r.code === code && r.n === Number(n); })[0];
+  const lockDate = (rec && rec.data.roundDate) || meta.roundDate ||
+    (rec && rec.dateISO ? cairoDay(new Date(rec.dateISO)) : null);
+  const batch = db.batch();
+  batch.delete(db.collection("rounds").doc(code).collection("points").doc(String(n)));
+  if (lockDate) batch.delete(db.collection("dayLocks").doc(lockDate + "_" + n));
+  btn.disabled = true;
+  batch.commit().then(function(){
+    toast("↩️ اتسترجعت النقطة " + n + " وبقت متاحة | Point retrieved");
+    loadData();
+  }).catch(function(err){
+    btn.disabled = false;
+    toast("مشكلة في الاسترجاع (" + ((err && err.code) || "error") + ") | Could not retrieve");
+  });
+});
+
 function loadData(){
   toast("جاري تحميل البيانات… | Loading…");
   db.collection("rounds").orderBy("createdAt","desc").limit(300).get().then(function(snap){
@@ -441,7 +465,9 @@ function render(){
     const p = POINTS[r.n-1], d = r.data;
     const status = d.status==="done"
       ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>'
-      : '<span class="chip claimed">محجوزة | Claimed</span>';
+      : '<span class="chip claimed">محجوزة | Claimed</span>' +
+        '<br><button class="btn btn-outline" data-release="1" data-code="'+esc(r.code)+'" data-n="'+r.n+
+        '" style="margin-top:6px;padding:6px 10px;font-size:13px">↩️ استرجاع النقطة | Retrieve</button>';
     const rd = r.data.roundDate || (roundsMeta[r.code]||{}).roundDate;
     const late = rd && r.dateISO && Math.abs(new Date(rd+"T12:00:00") - new Date(r.dateISO)) > 36*3600*1000;
     return "<tr><td>"+fmt(r.dateISO)+(rd?"<br><span class='muted'>📅 "+rd+(late?" ⚠️ رفع متأخر/مبكر":"")+"</span>":"")+"</td>"+
