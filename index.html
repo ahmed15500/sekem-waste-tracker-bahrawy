@@ -1376,7 +1376,6 @@ $("btn-save-point").addEventListener("click", function(){
     lat: pendingGPS.lat, lng: pendingGPS.lng, accuracy: pendingGPS.accuracy,
     mapsLink: mapsLink(pendingGPS.lat, pendingGPS.lng),
     photoFileName: "SEKEM_P" + pad2(n) + "_" + round.roundId + ".jpg",
-    photoSource: pendingPhotoSource,
     submitted: false
   };
   const btn = $("btn-save-point");
