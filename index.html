@@ -186,6 +186,21 @@ header.hero{background-size:150%;background-position:center 38%}
   .export-actions{grid-template-columns:repeat(3,1fr)}
   .ratings{grid-template-columns:repeat(4,1fr)}
 }
+
+/* ===== tighter spacing ===== */
+.screen{padding-top:10px}
+.card{padding:15px;margin-bottom:11px}
+details.mapbox{margin-bottom:11px}
+.points{gap:9px}
+.point{min-height:92px;padding:12px}
+header.hero{min-height:176px}
+@media(min-width:900px){header.hero{min-height:252px}}
+.legend{margin-bottom:9px}
+h2.section{margin:14px 16px 8px}
+.btn{min-height:52px}
+.report-lang{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--green2);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.report-lang button{font-family:inherit;font-weight:900;font-size:16px;padding:12px;border:none;background:#fff;color:var(--green);cursor:pointer}
+.report-lang button.active{background:var(--green2);color:#fff}
 </style>
 </head>
 <body>
@@ -272,6 +287,11 @@ header.hero{background-size:150%;background-position:center 38%}
     <div class="card">
       <h2>تقرير الجولة | Export Report</h2>
       <p class="remaining" id="export-remaining"></p>
+      <label style="margin-top:0">لغة التقرير | Report Language</label>
+      <div class="report-lang">
+        <button type="button" id="rl-ar" class="active">العربية</button>
+        <button type="button" id="rl-en">English</button>
+      </div>
       <div class="export-actions">
         <button class="btn btn-outline" id="btn-preview" disabled>معاينة التقرير | Report Preview</button>
         <button class="btn btn-primary" id="btn-pdf" disabled>حفظ PDF | Save as PDF</button>
@@ -1346,6 +1366,22 @@ function retryPending(){
 }
 window.addEventListener("online", retryPending);
 
+
+/* ===== report language choice ===== */
+let REPORT_LANG = localStorage.getItem("sekem-report-lang") || "ar";
+function RL(bi){ const parts = String(bi).split(" | "); return REPORT_LANG === "ar" ? parts[0] : parts.slice(1).join(" | "); }
+function ratingLabel(k){ return RL(RATINGS[k]); }
+function pointName(p){ return REPORT_LANG === "ar" ? p.ar : p.en; }
+function setReportLang(l){
+  REPORT_LANG = l;
+  localStorage.setItem("sekem-report-lang", l);
+  $("rl-ar").classList.toggle("active", l === "ar");
+  $("rl-en").classList.toggle("active", l === "en");
+}
+$("rl-ar").addEventListener("click", function(){ setReportLang("ar"); });
+$("rl-en").addEventListener("click", function(){ setReportLang("en"); });
+setReportLang(REPORT_LANG);
+
 /* ---------- report / PDF / WhatsApp ---------- */
 function ratingCounts(){
   const c = {excellent:0, good:0, acceptable:0, bad:0};
@@ -1356,27 +1392,27 @@ function summaryHTML(){
   const c = ratingCounts();
   return '<div class="summary-grid">' +
     ["excellent","good","acceptable","bad"].map(function(k){
-      return '<div class="cell ' + k + '"><b>' + c[k] + '</b>' + RATINGS[k] + '</div>';
+      return '<div class="cell ' + k + '"><b>' + c[k] + '</b>' + ratingLabel(k) + '</div>';
     }).join("") + "</div>";
 }
 function reportHeadHTML(){
   if (team){
     const members = Object.values(team.members).map(function(m){ return m.name; }).join(" · ");
-    return "<h2 style='margin-bottom:6px'>تقرير جولة فريق المخلفات | Waste Team Round Report</h2>" +
+    return "<h2 style='margin-bottom:6px'>" + RL("تقرير جولة فريق المخلفات | Waste Team Round Report") + "</h2>" +
       '<div class="kv">' +
-      "<b>كود الفريق | Team Code:</b> <span dir='ltr'>" + esc(team.code) + "</span><br>" +
-      "<b>القائد | Leader:</b> " + esc(team.leaderName || "") + "<br>" +
-      "<b>أعضاء الفريق | Team Members:</b> " + esc(members) + "<br>" +
-      "<b>التاريخ | Date:</b> " + esc(fmtCairo(round.startedAt)) +
+      "<b>" + RL("كود الفريق | Team Code:") + "</b> <span dir='ltr'>" + esc(team.code) + "</span><br>" +
+      "<b>" + RL("القائد | Leader:") + "</b> " + esc(team.leaderName || "") + "<br>" +
+      "<b>" + RL("أعضاء الفريق | Team Members:") + "</b> " + esc(members) + "<br>" +
+      "<b>" + RL("التاريخ | Date:") + "</b> " + esc(fmtCairo(round.startedAt)) +
       "</div>" + summaryHTML();
   }
-  return "<h2 style='margin-bottom:6px'>تقرير جولة المخلفات | Waste Round Report</h2>" +
+  return "<h2 style='margin-bottom:6px'>" + RL("تقرير جولة المخلفات | Waste Round Report") + "</h2>" +
     '<div class="kv">' +
-    "<b>الطالب | Student:</b> " + esc(identity.name) + "<br>" +
-    "<b>الرقم الجامعي | ID:</b> " + esc(identity.studentId) + "<br>" +
-    "<b>البريد | Email:</b> <span dir='ltr'>" + esc(identity.email) + "</span><br>" +
-    "<b>رقم الجولة | Round:</b> <span dir='ltr'>" + esc(round.roundId) + "</span><br>" +
-    "<b>التاريخ | Date:</b> " + esc(fmtCairo(round.startedAt)) +
+    "<b>" + RL("الطالب | Student:") + "</b> " + esc(identity.name) + "<br>" +
+    "<b>" + RL("الرقم الجامعي | ID:") + "</b> " + esc(identity.studentId) + "<br>" +
+    "<b>" + RL("البريد | Email:") + "</b> <span dir='ltr'>" + esc(identity.email) + "</span><br>" +
+    "<b>" + RL("رقم الجولة | Round:") + "</b> <span dir='ltr'>" + esc(round.roundId) + "</span><br>" +
+    "<b>" + RL("التاريخ | Date:") + "</b> " + esc(fmtCairo(round.startedAt)) +
     "</div>" + summaryHTML();
 }
 
@@ -1402,16 +1438,16 @@ $("btn-preview").addEventListener("click", function(){
     let rows = POINTS.map(function(p, i){
       const rec = round.points[p.n];
       return "<tr><td>" + p.n + "</td>" +
-        "<td><b>" + esc(p.ar) + "</b><br><span dir='ltr'>" + esc(p.en) + "</span>" +
+        "<td><b>" + esc(pointName(p)) + "</b>" +
         (rec.ownerName ? "<br>👤 " + esc(rec.ownerName) : "") + "</td>" +
         "<td>" + (photos[i] ? "<img src='" + photos[i] + "'>" : "—") + "</td>" +
-        "<td><span class='chip " + rec.rating + "'>" + RATINGS[rec.rating] + "</span></td>" +
+        "<td><span class='chip " + rec.rating + "'>" + ratingLabel(rec.rating) + "</span></td>" +
         "<td dir='ltr' style='text-align:right'>" + esc(fmtCairoShort(rec.photoDateTime)) + "</td>" +
         "<td><a href='" + rec.mapsLink + "' target='_blank' rel='noopener'>📍 Maps</a></td></tr>";
     }).join("");
     $("report-card").innerHTML = reportHeadHTML() +
       "<div style='overflow-x:auto'><table class='report'><thead><tr>" +
-      "<th>#</th><th>النقطة | Point</th><th>صورة | Photo</th><th>التقييم | Rating</th><th>الوقت | Time</th><th>الموقع | GPS</th>" +
+      "<th>#</th><th>" + RL("النقطة | Point") + "</th><th>" + RL("صورة | Photo") + "</th><th>" + RL("التقييم | Rating") + "</th><th>" + RL("الوقت | Time") + "</th><th>" + RL("الموقع | GPS") + "</th>" +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>";
     show("screen-report");
   });
@@ -1426,35 +1462,34 @@ function buildPdfPages(photos){
   function tableRows(list){
     return list.map(function(p){
       const rec = round.points[p.n];
-      return "<tr><td>" + p.n + "</td><td><b>" + esc(p.ar) + "</b><br><span dir='ltr'>" + esc(p.en) + "</span>" +
+      return "<tr><td>" + p.n + "</td><td><b>" + esc(pointName(p)) + "</b>" +
         (rec.ownerName ? "<br>👤 " + esc(rec.ownerName) : "") + "</td>" +
-        "<td>" + RATINGS[rec.rating] + "</td>" +
+        "<td>" + ratingLabel(rec.rating) + "</td>" +
         "<td dir='ltr' style='text-align:right'>" + esc(fmtCairo(rec.photoDateTime)) + "</td>" +
         "<td dir='ltr' style='text-align:right'>" + rec.lat.toFixed(5) + ", " + rec.lng.toFixed(5) + "</td></tr>";
     }).join("");
   }
-  const tableHead = "<table><thead><tr><th>#</th><th>النقطة | Point</th><th>التقييم | Rating</th><th>الوقت | Time</th><th>الموقع | GPS</th></tr></thead><tbody>";
+  const tableHead = "<table><thead><tr><th>#</th><th>" + RL("النقطة | Point") + "</th><th>" + RL("التقييم | Rating") + "</th><th>" + RL("الوقت | Time") + "</th><th>" + RL("الموقع | GPS") + "</th></tr></thead><tbody>";
   const cover = document.createElement("div");
   cover.className = "pdf-page";
   cover.innerHTML =
-    "<h1>🌿 تقرير جولة مخلفات مجتمع سيكم</h1>" +
-    "<p class='sub'>SEKEM Community Waste Round Report</p>" +
+    "<h1>🌿 " + RL("تقرير جولة مخلفات مجتمع سيكم | SEKEM Community Waste Round Report") + "</h1>" +
     (team
       ? '<div class="kv">' +
-        "<b>كود الفريق | Team Code:</b> <span dir='ltr'>" + esc(team.code) + "</span> &nbsp;·&nbsp; <b>القائد | Leader:</b> " + esc(team.leaderName || "") + "<br>" +
-        "<b>أعضاء الفريق | Team Members:</b> " + esc(Object.values(team.members).map(function(m){return m.name;}).join(" · ")) + "<br>" +
-        "<b>التاريخ | Date:</b> " + esc(fmtCairo(round.startedAt)) + "</div>"
+        "<b>" + RL("كود الفريق | Team Code:") + "</b> <span dir='ltr'>" + esc(team.code) + "</span> &nbsp;·&nbsp; <b>" + RL("القائد | Leader:") + "</b> " + esc(team.leaderName || "") + "<br>" +
+        "<b>" + RL("أعضاء الفريق | Team Members:") + "</b> " + esc(Object.values(team.members).map(function(m){return m.name;}).join(" · ")) + "<br>" +
+        "<b>" + RL("التاريخ | Date:") + "</b> " + esc(fmtCairo(round.startedAt)) + "</div>"
       : '<div class="kv">' +
-        "<b>الطالب | Student:</b> " + esc(identity.name) + " &nbsp;·&nbsp; <b>الرقم الجامعي | ID:</b> " + esc(identity.studentId) + "<br>" +
-        "<b>البريد | Email:</b> <span dir='ltr'>" + esc(identity.email) + "</span><br>" +
-        "<b>رقم الجولة | Round:</b> <span dir='ltr'>" + esc(round.roundId) + "</span> &nbsp;·&nbsp; <b>التاريخ | Date:</b> " + esc(fmtCairo(round.startedAt)) +
+        "<b>" + RL("الطالب | Student:") + "</b> " + esc(identity.name) + " &nbsp;·&nbsp; <b>" + RL("الرقم الجامعي | ID:") + "</b> " + esc(identity.studentId) + "<br>" +
+        "<b>" + RL("البريد | Email:") + "</b> <span dir='ltr'>" + esc(identity.email) + "</span><br>" +
+        "<b>" + RL("رقم الجولة | Round:") + "</b> <span dir='ltr'>" + esc(round.roundId) + "</span> &nbsp;·&nbsp; <b>" + RL("التاريخ | Date:") + "</b> " + esc(fmtCairo(round.startedAt)) +
         "</div>") + summaryHTML() +
     tableHead + tableRows(POINTS.slice(0,12)) + "</tbody></table>";
   root.appendChild(cover);
   const tablePage2 = document.createElement("div");
   tablePage2.className = "pdf-page";
   tablePage2.innerHTML =
-    "<h2>تابع جدول النقاط | Points Table (continued)</h2>" +
+    "<h2>" + RL("تابع جدول النقاط | Points Table (continued)") + "</h2>" +
     tableHead + tableRows(POINTS.slice(12)) + "</tbody></table>";
   root.appendChild(tablePage2);
   /* photo pages: 2 per page */
@@ -1466,9 +1501,9 @@ function buildPdfPages(photos){
       const photo = photos[p.n-1];
       return '<div class="pdf-photo">' +
         (photo ? "<img src='" + photo + "'>" : "<div style='height:375px;background:#eee;border-radius:12px'></div>") +
-        '<div class="cap">نقطة ' + p.n + ": " + esc(p.ar) + " — " + RATINGS[rec.rating] +
+        '<div class="cap">' + RL("نقطة | Point") + " " + p.n + ": " + esc(pointName(p)) + " — " + ratingLabel(rec.rating) +
         (rec.ownerName ? " · 👤 " + esc(rec.ownerName) : "") +
-        '<div class="en">Point ' + p.n + ": " + esc(p.en) + "</div>" +
+"" +
         "🕐 " + esc(fmtCairo(rec.photoDateTime)) +
         " &nbsp;·&nbsp; 📍 <span dir='ltr'>" + rec.lat.toFixed(6) + ", " + rec.lng.toFixed(6) + "</span> (±" + rec.accuracy + "m)" +
         (rec.notes ? "<br>📝 " + esc(rec.notes) : "") +
@@ -1528,12 +1563,12 @@ function shareWhatsApp(){
     const file = new File([blob], pdfFileName(), {type:"application/pdf"});
     const c = ratingCounts();
     const text =
-      "🌿 تقرير جولة مخلفات سيكم | SEKEM Waste Report\n" +
-      "الطالب | Student: " + identity.name + " (" + identity.studentId + ")\n" +
-      "الجولة | Round: " + round.roundId + "\n" +
-      "التاريخ | Date: " + fmtCairo(round.startedAt) + "\n" +
-      "ممتاز | Excellent: " + c.excellent + " · جيد | Good: " + c.good +
-      " · مقبول | Acceptable: " + c.acceptable + " · سيء | Bad: " + c.bad + " (24/24)";
+      "🌿 " + RL("تقرير جولة مخلفات سيكم | SEKEM Waste Report") + "\n" +
+      RL("الطالب | Student") + ": " + identity.name + " (" + identity.studentId + ")\n" +
+      RL("الجولة | Round") + ": " + round.roundId + "\n" +
+      RL("التاريخ | Date") + ": " + fmtCairo(round.startedAt) + "\n" +
+      ratingLabel("excellent") + ": " + c.excellent + " · " + ratingLabel("good") + ": " + c.good +
+      " · " + ratingLabel("acceptable") + ": " + c.acceptable + " · " + ratingLabel("bad") + ": " + c.bad + " (24/24)";
     if (navigator.canShare && navigator.canShare({files:[file]})){
       return navigator.share({files:[file], title:"SEKEM Waste Report", text:text})
         .catch(function(e){ if (e && e.name !== "AbortError") fallbackShare(blob, text); });
