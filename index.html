@@ -294,6 +294,20 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
 
   <!-- ===== Dashboard ===== -->
   <section id="screen-dashboard" class="screen">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px" id="dash-tabs">
+      <button type="button" class="btn" data-dtab="round" style="background:#2e7d32;color:#fff;border:2px solid #2e7d32">🚶 الجولة | Round</button>
+      <button type="button" class="btn btn-outline" data-dtab="profile">👤 بياناتي | My Profile</button>
+      <button type="button" class="btn btn-outline" data-dtab="history">📜 تاريخي | My History</button>
+    </div>
+    <div id="dpane-profile" class="card" style="display:none">
+      <div id="dash-profile-info" style="line-height:2;font-weight:800"></div>
+      <button class="btn btn-outline" id="btn-avatar-dash" style="width:100%;margin-top:10px">🎭 اختر الأفاتار بتاعك | Choose Your Avatar</button>
+    </div>
+    <div id="dpane-history" class="card" style="display:none">
+      <div id="dash-history-summary" style="font-weight:900;color:#1b5e20;line-height:1.9"></div>
+      <div id="dash-history-list" style="line-height:1.9"></div>
+    </div>
+    <div id="dpane-round">
     <div class="card">
       <div class="progress-wrap">
         <div class="ring">
@@ -351,6 +365,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
       <button class="btn btn-danger-ghost" id="btn-signout">تسجيل الخروج | Sign Out</button>
       <button class="btn btn-danger-ghost" id="btn-change-student">تغيير الطالب | Change Student</button>
     </div>
+    </div><!-- /dpane-round -->
   </section>
 
   <!-- ===== Point capture ===== -->
@@ -1166,8 +1181,9 @@ function showHomeTab(name){
 document.querySelectorAll("#home-tabs button").forEach(function(b){
   b.addEventListener("click", function(){ showHomeTab(b.dataset.tab); });
 });
-function loadMyHistory(){
-  const list = $("history-list"), sum = $("history-summary");
+function loadMyHistory(listId, sumId){
+  const list = $(listId || "history-list"), sum = $(sumId || "history-summary");
+  if (!list) return;
   const uid = myUid();
   if (!uid || !fbDb){ list.textContent = "سجّل دخول الأول عشان تشوف تاريخك | Sign in first to see your history"; return; }
   list.textContent = "جاري التحميل… | Loading…";
@@ -1195,6 +1211,32 @@ function loadMyHistory(){
     list.textContent = "مشكلة في تحميل التاريخ، حاول تاني | Could not load history";
   });
 }
+
+
+/* dashboard tabs */
+function showDashTab(name){
+  ["round","profile","history"].forEach(function(t){
+    const pane = $("dpane-" + t);
+    if (pane) pane.style.display = t === name ? "" : "none";
+  });
+  document.querySelectorAll("#dash-tabs button").forEach(function(b){
+    const on = b.dataset.dtab === name;
+    b.style.background = on ? "#2e7d32" : "#fff";
+    b.style.color = on ? "#fff" : "#2e7d32";
+    b.style.border = "2px solid #2e7d32";
+  });
+  if (name === "history") loadMyHistory("dash-history-list", "dash-history-summary");
+  if (name === "profile"){
+    const info = $("dash-profile-info");
+    if (info) info.innerHTML = (myAvatar || "🌴") + " " + esc(identity ? identity.name : "") +
+      "<br><span dir='ltr'>" + esc(identity ? identity.email : "") + "</span>" +
+      "<br>نقاطي المنجزة: " + myTotalDone + " | My done points: " + myTotalDone;
+  }
+}
+document.querySelectorAll("#dash-tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ showDashTab(b.dataset.dtab); });
+});
+(function(){ const b = $("btn-avatar-dash"); if (b) b.addEventListener("click", function(){ $("btn-avatar").click(); }); })();
 
 /* ---------- dashboard ---------- */
 function doneCount(){ return round ? Object.keys(round.points).length : 0; }
