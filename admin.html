@@ -175,6 +175,23 @@ footer{text-align:center;color:var(--muted);font-weight:700;margin-top:20px}
 <footer>متتبع مخلفات مجتمع سيكم · إعداد: أحمد بحراوي</footer>
 </div>
 
+
+<div id="history-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:75;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:18px;padding:22px;max-width:760px;width:100%;line-height:1.8;max-height:92vh;overflow:auto">
+    <h2 id="history-title" style="color:#1b5e20;margin-top:0"></h2>
+    <div id="history-summary"></div>
+    <div id="history-next" style="font-weight:800;margin-top:8px"></div>
+    <div style="background:#e8f2e4;border-radius:99px;height:18px;overflow:hidden;margin:8px 0">
+      <div id="history-bar" style="background:linear-gradient(90deg,#43a047,#1b5e20);height:100%;width:0%"></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>التاريخ والوقت | Date &amp; Time</th><th>النقطة | Point</th><th>التقييم | Rating</th><th>الجولة | Round</th><th>صورة | Photo</th><th>الموقع | GPS</th></tr></thead>
+      <tbody id="history-body"></tbody>
+    </table></div>
+    <div style="height:12px"></div>
+    <button class="btn btn-primary" id="history-close" style="width:100%">إغلاق | Close</button>
+  </div>
+</div>
 <div id="photo-modal"><img id="photo-modal-img" alt=""></div>
 <div id="pdfRoot" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
@@ -340,7 +357,7 @@ function render(){
     '<div class="cell"><b>'+claimed.length+'</b>محجوزة الآن | Claimed now</div>';
 
   const sRows = Object.values(students).sort(function(a,b){ return b.done-a.done; }).map(function(st){
-    return "<tr><td><b>"+esc(st.avatar||"🌴")+" "+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+    return "<tr><td><button data-history=\""+esc(st.email)+"\" style=\"background:none;border:none;font-family:inherit;font-weight:800;color:#1b5e20;cursor:pointer;padding:0\">"+esc(st.avatar||"🌴")+" "+esc(st.name)+" 📜</button><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
       "<td>"+Object.keys(st.rounds).length+"</td><td><b>"+st.done+"</b></td><td>"+st.claimed+"</td>"+
       "<td>ممتاز "+st.ratings.excellent+" · جيد "+st.ratings.good+" · مقبول "+st.ratings.acceptable+" · سيء "+st.ratings.bad+"</td>"+
       "<td>"+fmt(st.last)+"</td></tr>";
@@ -388,7 +405,7 @@ function render(){
   const medals = ["🥇","🥈","🥉"];
   $("leaderboard-body").innerHTML = board.map(function(st, i){
     const pct = st.done ? Math.round((st.ratings.excellent + st.ratings.good) / st.done * 100) : 0;
-    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><b>"+esc(st.avatar||"🌴")+" "+esc(st.name)+"</b><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
+    return "<tr><td>"+(medals[i] || (i+1))+"</td><td><button data-history=\""+esc(st.email)+"\" style=\"background:none;border:none;font-family:inherit;font-weight:800;color:#1b5e20;cursor:pointer;padding:0\">"+esc(st.avatar||"🌴")+" "+esc(st.name)+" 📜</button><br><span dir='ltr' class='muted'>"+esc(st.email)+"</span></td>"+
       "<td><b>"+st.done+"</b></td><td>"+Object.keys(st.rounds).length+"</td><td>"+pct+"%</td><td>"+st.ratings.bad+"</td></tr>";
   }).join("") || '<tr><td colspan="6" class="muted">لا توجد بيانات في الفترة دي | No data in this period</td></tr>';
 
@@ -506,6 +523,65 @@ $("btn-excel").addEventListener("click", function(){
   toast("اتصدّر ملف Excel ✓ | Excel exported ✓");
 });
 setInterval(function(){ if (currentUser && $("admin-area").style.display !== "none") loadData(); }, 120000);
+
+
+const ACHIEVEMENTS = [
+  {e:"🌱", ar:"برعم الأمل", en:"Sprout of Hope", need:10},
+  {e:"♻️", ar:"بطل الكمبوست", en:"Compost Hero", need:25},
+  {e:"🛡️", ar:"حارس النيل", en:"Nile Guardian", need:50},
+  {e:"👑", ar:"فرعون النقاط", en:"Pharaoh of Points", need:100},
+  {e:"🏆", ar:"أسطورة سيكم", en:"SEKEM Legend", need:200}
+];
+function showHistory(email){
+  const mine = records.filter(function(r){ return (r.data.ownerEmail||"") === email; })
+    .sort(function(a,b){ return (b.dateISO||"").localeCompare(a.dateISO||""); });
+  const done = mine.filter(function(r){ return r.data.status === "done"; });
+  const name = mine.length ? (mine[0].data.ownerName || email) : email;
+  const avatar = mine.length ? (mine[0].data.ownerAvatar || "🌴") : "🌴";
+  const rounds = {}; mine.forEach(function(r){ rounds[r.code] = true; });
+  const c = {excellent:0,good:0,acceptable:0,bad:0};
+  done.forEach(function(r){ if (c[r.data.rating]!=null) c[r.data.rating]++; });
+  $("history-title").textContent = "📜 تاريخ " + avatar + " " + name;
+  $("history-summary").innerHTML =
+    "<b>إجمالي النقاط المنجزة | Total done:</b> " + done.length +
+    " · <b>جولات | Rounds:</b> " + Object.keys(rounds).length +
+    "<br>ممتاز " + c.excellent + " · جيد " + c.good + " · مقبول " + c.acceptable + " · سيء " + c.bad +
+    "<br><span dir='ltr' class='muted'>" + esc(email) + "</span>";
+  const nextA = ACHIEVEMENTS.filter(function(x){ return x.need > done.length; })[0];
+  const unlocked = ACHIEVEMENTS.filter(function(x){ return x.need <= done.length; });
+  const prevNeed = unlocked.length ? unlocked[unlocked.length-1].need : 0;
+  if (nextA){
+    $("history-next").textContent = "الإنجاز الجاي: " + nextA.e + " " + nextA.ar + " — فاضله " + (nextA.need - done.length) +
+      " نقطة من " + nextA.need + " | Next: " + nextA.en + " — " + (nextA.need - done.length) + " pts to go";
+    $("history-bar").style.width = Math.round((done.length - prevNeed) / (nextA.need - prevNeed) * 100) + "%";
+  } else {
+    $("history-next").textContent = "🏆 فتح كل الإنجازات والأفاتارات! | All achievements unlocked!";
+    $("history-bar").style.width = "100%";
+  }
+  if (unlocked.length)
+    $("history-next").innerHTML += "<br>إنجازات مفتوحة | Unlocked: " + unlocked.map(function(x){ return x.e + " " + x.ar; }).join(" · ");
+  $("history-body").innerHTML = mine.map(function(r){
+    const p = POINTS[r.n-1], d = r.data;
+    return "<tr><td>"+fmt(r.dateISO)+"</td><td><b>"+r.n+" – "+esc(p.ar)+"</b></td>"+
+      "<td>"+(d.status==="done" ? '<span class="chip '+d.rating+'">'+RATINGS[d.rating]+'</span>' : '<span class="chip claimed">محجوزة | Claimed</span>')+"</td>"+
+      "<td dir='ltr'>"+esc(r.code)+"</td>"+
+      "<td>"+(d.photo?'<img src="'+d.photo+'" data-full="1">':"—")+"</td>"+
+      "<td>"+(d.mapsLink?'<a href="'+d.mapsLink+'" target="_blank" rel="noopener">📍 Maps</a>':"—")+"</td></tr>";
+  }).join("") || '<tr><td colspan="6" class="muted">لا يوجد تاريخ بعد | No history yet</td></tr>';
+  document.querySelectorAll("#history-body img[data-full]").forEach(function(img){
+    img.addEventListener("click", function(){
+      $("photo-modal-img").src = img.src;
+      $("photo-modal").style.display = "flex";
+    });
+  });
+  $("history-modal").style.display = "flex";
+}
+document.addEventListener("click", function(e){
+  const b = e.target.closest("[data-history]");
+  if (b) showHistory(b.dataset.history);
+});
+$("history-close").addEventListener("click", function(){ $("history-modal").style.display = "none"; });
+$("history-modal").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
 
 /* mini-admin management (super admin only) */
 function loadAdmins(){
