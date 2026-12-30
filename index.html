@@ -332,7 +332,7 @@ body.point-open #btn-save-point:disabled{opacity:.75;background:#90a4ae;box-shad
             <circle cx="64" cy="64" r="54" fill="none" stroke="#e3ead9" stroke-width="13"/>
             <circle id="progress-ring" cx="64" cy="64" r="54" fill="none" stroke="#2e7d32" stroke-width="13" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="339"/>
           </svg>
-          <div class="center"><b><span id="progress-count">0</span>/24</b><span id="progress-pct">0% من الجولة | of round</span></div>
+          <div class="center"><b><span id="progress-count">0</span>/<span id="progress-total">24</span></b><span id="progress-pct">0% من الجولة | of round</span></div>
         </div>
         <div>
           <div class="who" id="who-line" style="font-weight:900;color:var(--green);font-size:17px"></div>
@@ -514,7 +514,7 @@ const FORM_CONFIG = {
   }
 };
 
-const POINTS = [
+let POINTS = [
   {n:1,  ar:"بيت الورد – طلاب LSP", en:"LSP Students Rose House"},
   {n:2,  ar:"م. محمد جاد", en:"Eng. Mohamed Gad"},
   {n:3,  ar:"إسماعيل أبو العيش وسامية جمال", en:"Ismail Aboelish & Samia Gamal"},
@@ -540,6 +540,41 @@ const POINTS = [
   {n:23, ar:"مكان تجميع المخلفات الجديد من كل الشركات", en:"New Place for Collecting Waste from All Companies"},
   {n:24, ar:"الكمبوست", en:"Compost"}
 ];
+
+/* Points may be edited by admin in Firestore config/points; built-in list
+   above is the fallback. pointByN works for any n (not just 1..24). */
+function pointByN(n){
+  n = Number(n);
+  return POINTS.filter(function(p){ return p.n === n; })[0]
+    || {n:n, ar:"نقطة " + n, en:"Point " + n, place:"", lat:null, lng:null, active:true};
+}
+function totalPoints(){ return POINTS.length; }
+let isBlocked = false;
+function loadConfigPoints(){
+  if (!fbDb) return;
+  fbDb.collection("config").doc("points").get().then(function(doc){
+    if (!doc.exists) return;
+    const list = (doc.data() || {}).list;
+    if (!Array.isArray(list) || !list.length) return;
+    const active = list.filter(function(x){ return x && x.active !== false && Number(x.n) > 0; })
+      .map(function(x){ return {n:Number(x.n), ar:x.ar||"", en:x.en||"",
+        place:x.place||"", lat:(x.lat==null?null:Number(x.lat)),
+        lng:(x.lng==null?null:Number(x.lng)), active:true}; })
+      .sort(function(a,b){ return a.n - b.n; });
+    if (active.length){ POINTS = active; if (identity && round) renderDashboard(); }
+  }).catch(function(){});
+}
+function checkBlocked(email){
+  if (!fbDb || !email) return;
+  fbDb.collection("blocked").doc(email).get().then(function(doc){
+    isBlocked = doc.exists;
+    if (isBlocked){
+      const bar = $("signed-bar");
+      if (bar) bar.innerHTML += "<br>⛔ حسابك موقوف من الإدارة — مش هتقدر تحجز أو تحفظ نقاط. تواصل مع المشرف | Your account is blocked by admin — you cannot claim or save points.";
+      toast("⛔ حسابك موقوف من الإدارة | Your account is blocked by admin");
+    }
+  }).catch(function(){});
+}
 
 const RATINGS = {
   excellent:  "ممتاز | Excellent",
@@ -1052,6 +1087,7 @@ function applyTeamPointUI(n){
   }
 }
 $("btn-claim").addEventListener("click", function(){
+  if (isBlocked){ toast("⛔ حسابك موقوف من الإدارة | Blocked by admin"); return; }
   if (!team) return;
   const n = currentPoint;
   const ref = fbDb.collection("rounds").doc(team.code).collection("points").doc(String(n));
@@ -1272,10 +1308,10 @@ $("btn-finish-mine").addEventListener("click", function(){
 function maybeAutoClose(){
   if (!team || team.closed) return;
   const done = Object.values(team.points).filter(function(tp){ return tp.status === "done"; }).length;
-  if (done < 24) return;
+  if (done < totalPoints()) return;
   team.closed = true;
   fbDb.collection("rounds").doc(team.code)
-    .set({closedAt: firebase.firestore.FieldValue.serverTimestamp(), closedPoints: 24}, {merge:true})
+    .set({closedAt: firebase.firestore.FieldValue.serverTimestamp(), closedPoints: totalPoints()}, {merge:true})
     .then(function(){
       toast("🎉 كل النقاط خلصت — الجولة اتحفظت واتقفلت | All points done — round saved and closed");
       confetti(90);
@@ -1347,7 +1383,7 @@ function loadMyHistory(listId, sumId){
     })).then(function(){
       let lastDate = "";
       list.innerHTML = rows.map(function(r){
-        const p = POINTS[r.point-1];
+        const p = pointByN(r.point);
         const head = r.date !== lastDate ? (lastDate = r.date,
           "<div style='font-weight:900;color:#1b5e20;margin-top:12px'>📅 " + esc(r.date) + "</div>") : "";
         const thumbs = r._doc ? thumbsHTML(photosOfDoc(r._doc)) : "";
@@ -1419,7 +1455,7 @@ function exportMyPointsPdf(){
       "<table><thead><tr><th>" + RL("التاريخ | Date") + "</th><th>#</th><th>" + RL("النقطة | Point") +
       "</th><th>" + RL("التقييم | Rating") + "</th><th>" + RL("الفريق | Team") + "</th></tr></thead><tbody>" +
       rows.map(function(r){
-        const p = POINTS[r.point-1];
+        const p = pointByN(r.point);
         return "<tr><td>" + esc(r.date||"") + "</td><td>" + r.point + "</td><td>" +
           esc(REPORT_LANG==="ar" ? p.ar : p.en) + "</td><td>" + ratingLabel(r.rating) +
           "</td><td dir='ltr'>" + esc(r.roundCode||"") + "</td></tr>";
@@ -1428,7 +1464,7 @@ function exportMyPointsPdf(){
     for (let i=0;i<rows.length;i+=2){
       const page = document.createElement("div"); page.className = "pdf-page";
       page.innerHTML = rows.slice(i,i+2).map(function(r){
-        const p = POINTS[r.point-1], d = r._doc || {};
+        const p = pointByN(r.point), d = r._doc || {};
         return '<div class="pdf-photo">' + pdfPhotosHTML(photosOfDoc(d)) +
           '<div class="cap">📅 ' + esc(r.date||"") + " · " + r.point + " – " +
           esc(REPORT_LANG==="ar" ? p.ar : p.en) + " — " + ratingLabel(r.rating) +
@@ -1465,11 +1501,13 @@ function renderDashboard(){
   if (!identity || !round) return;
   const done = doneCount();
   $("progress-count").textContent = done;
-  $("progress-bar").style.width = (done/24*100) + "%";
+  const tot = totalPoints();
+  const ptEl = $("progress-total"); if (ptEl) ptEl.textContent = tot;
+  $("progress-bar").style.width = (tot ? done/tot*100 : 0) + "%";
   const ring = $("progress-ring");
-  if (ring) ring.style.strokeDashoffset = String(339 - 339 * done / 24);
+  if (ring) ring.style.strokeDashoffset = String(339 - 339 * (tot ? done/tot : 0));
   const pct = $("progress-pct");
-  if (pct) pct.textContent = Math.round(done/24*100) + "% من الجولة | of round";
+  if (pct) pct.textContent = Math.round(tot ? done/tot*100 : 0) + "% من الجولة | of round";
   const tav = $("team-avatars");
   if (tav) tav.innerHTML = team
     ? Object.values(team.members).slice(0,6).map(function(m){ return "<span title=\"" + esc(m.name||"") + (m.finishedAt ? " ✓" : "") + "\">" + esc(m.avatar||"🌴") + (m.finishedAt ? "✓" : "") + "</span>"; }).join("")
@@ -1533,19 +1571,19 @@ function renderDashboard(){
     grid.appendChild(b);
   });
 
-  const remaining = 24 - done;
+  const remaining = totalPoints() - done;
   const communityDone = team && team.dayLocks
     ? Object.values(team.dayLocks).filter(function(l){ return l.status === "done"; }).length : done;
   const cline = $("community-line");
   if (cline) cline.textContent =
-    "📅 جولة " + roundDayKey() + " · إنجازي/فريقي: " + done + "/24 · إنجاز مجتمع سيكم في اليوم ده: " + communityDone + "/24" +
-    " | Round " + roundDayKey() + " · My/team: " + done + "/24 · SEKEM community that day: " + communityDone + "/24";
+    "📅 جولة " + roundDayKey() + " · إنجازي/فريقي: " + done + "/" + totalPoints() + " · إنجاز مجتمع سيكم في اليوم ده: " + communityDone + "/" + totalPoints() +
+    " | Round " + roundDayKey() + " · My/team: " + done + "/" + totalPoints() + " · SEKEM community that day: " + communityDone + "/" + totalPoints();
   const ready = done > 0;
   $("export-remaining").textContent = remaining === 0
-    ? "🎉 اكتملت جولتك 24/24 | Your round is complete 24/24"
-    : "تقرير جولتك: " + done + "/24 (متبقي " + remaining + ") · مجتمع سيكم النهارده: " + communityDone + "/24" +
+    ? "🎉 اكتملت جولتك " + totalPoints() + "/" + totalPoints() + " | Your round is complete " + totalPoints() + "/" + totalPoints()
+    : "تقرير جولتك: " + done + "/" + totalPoints() + " (متبقي " + remaining + ") · مجتمع سيكم النهارده: " + communityDone + "/" + totalPoints() +
       (done === 0 && communityDone > 0 ? " — النقاط المنجزة دي عملها طلاب تانيين في جولاتهم، وتقريرك بيتحسب من جولتك انت" : "") +
-      " | Your round report: " + done + "/24 (" + remaining + " left) · SEKEM community today: " + communityDone + "/24" +
+      " | Your round report: " + done + "/" + totalPoints() + " (" + remaining + " left) · SEKEM community today: " + communityDone + "/" + totalPoints() +
       (done === 0 && communityDone > 0 ? " — those points were done by other students in their rounds; your report counts your round" : "");
   ["btn-preview","btn-pdf","btn-share"].forEach(function(id){ $(id).disabled = !ready; });
 }
@@ -1554,7 +1592,7 @@ function renderDashboard(){
 function openPoint(n){
   currentPoint = n;
   pendingGPS = null; pendingPhotos = {solid:null, food:null}; selectedRating = null;
-  const p = POINTS[n-1];
+  const p = pointByN(n);
   const rec = round.points[n];
   $("point-title").innerHTML = "نقطة " + n + ": " + esc(p.ar) +
     '<span class="en">Point ' + n + ": " + esc(p.en) + "</span>";
@@ -1628,6 +1666,10 @@ function updateSaveBtn(){
 }
 
 function teamLockGuard(){
+  if (isBlocked){
+    toast("⛔ حسابك موقوف من الإدارة — مش هتقدر تحجز أو تحفظ | Blocked by admin — cannot claim or save");
+    return true;
+  }
   if (!team || !currentPoint) return false;
   if (dayLockOther(currentPoint)){
     toast("🔒 النقطة مقفولة النهارده لجولة تانية | Locked today by another round");
@@ -1875,7 +1917,7 @@ $("btn-save-point").addEventListener("click", function(){
       round.points[n] = Object.assign({}, rec, {ownerName:identity.name, ownerUid:myUid()});
       uploadPhotoToDrive(rec, n, "solid", solidUrl);
       uploadPhotoToDrive(rec, n, "food", foodUrl);
-      toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓"); confetti(doneCount() >= 24 ? 90 : 30);
+      toast("اتحفظت النقطة " + n + " للفريق ✓ | Point " + n + " saved for the team ✓"); confetti(doneCount() >= totalPoints() ? 90 : 30);
       renderDashboard(); show("screen-dashboard");
       submitPoint(n);
     }).catch(function(e){
@@ -1904,7 +1946,7 @@ $("btn-save-point").addEventListener("click", function(){
 function submitPoint(n){
   const rec = round && round.points[n];
   if (!rec || rec.submitted) return Promise.resolve();
-  const p = POINTS[n-1];
+  const p = pointByN(n);
   const notes = (rec.isUpdate ? "تحديث | Update: " : "") + (rec.notes || "");
   const body = new URLSearchParams();
   const E = FORM_CONFIG.entries;
@@ -2162,7 +2204,7 @@ function shareWhatsApp(){
       RL("الجولة | Round") + ": " + round.roundId + "\n" +
       RL("التاريخ | Date") + ": " + fmtCairo(round.startedAt) + "\n" +
       ratingLabel("excellent") + ": " + c.excellent + " · " + ratingLabel("good") + ": " + c.good +
-      " · " + ratingLabel("acceptable") + ": " + c.acceptable + " · " + ratingLabel("bad") + ": " + c.bad + " (24/24)";
+      " · " + ratingLabel("acceptable") + ": " + c.acceptable + " · " + ratingLabel("bad") + ": " + c.bad + " (" + doneCount() + "/" + totalPoints() + ")";
     if (navigator.canShare && navigator.canShare({files:[file]})){
       return navigator.share({files:[file], title:"SEKEM Waste Report", text:text})
         .catch(function(e){ if (e && e.name !== "AbortError") fallbackShare(blob, text); });
@@ -2304,7 +2346,7 @@ applyLang();
   if (teamParam) $("f-team-code").value = teamParam.toUpperCase();
   if (fbAuth){
     fbAuth.onAuthStateChanged(function(user){
-      if (user && (user.email||"").endsWith("@hu.edu.eg")){ applyAuthIdentity(user); loadProfile(); }
+      if (user && (user.email||"").endsWith("@hu.edu.eg")){ applyAuthIdentity(user); loadProfile(); loadConfigPoints(); checkBlocked((user.email||"").toLowerCase()); }
       else gateSignIn(false);
     });
   }
